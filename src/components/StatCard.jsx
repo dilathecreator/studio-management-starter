@@ -1,10 +1,8 @@
-import './StatCard.css'
-
-export default function StatCard({ title, value }) {
+export default function StatCard({ label, value }) {
   return (
-    <div className="stat-card">
-      <p className="stat-card__title">{title}</p>
-      <h2 className="stat-card__value">{value}</h2>
-    </div>
+    <article>
+      <strong>{value}</strong>
+      <p>{label}</p>
+    </article>
   );
 }

@@ -1,10 +1,12 @@
-import './StatCard.css'
+// Tek bir sayı kartı: ikon, büyük sayı ve etiket. Tıklanınca ilgili sayfaya gider.
+import Icon from './Icon.jsx';
 
-export default function StatCard({ title, value }) {
+export default function StatCard({ label, value, icon, href }) {
   return (
-    <div className="stat-card">
-      <p className="stat-card__title">{title}</p>
-      <h2 className="stat-card__value">{value}</h2>
-    </div>
+    <a className="tile stat-card" href={href}>
+      <span className="stat-icon"><Icon name={icon} size={22} /></span>
+      <strong className="stat-value">{value}</strong>
+      <span className="stat-label">{label}</span>
+    </a>
   );
 }

@@ -3,8 +3,10 @@ import { useCallback, useState } from 'react';
 import useResource from '../hooks/useResource.js';
 import { useToast } from '../context/toast.js';
 import { Load } from './Feedback.jsx';
+import Icon from './Icon.jsx';
+import ConfirmDialog from './ConfirmDialog.jsx';
 import {
-  getMemberDetail, updateMember, updateMemberDue, updateMemberLessons, updateMemberMonthlyFee,
+  deleteMember, getMemberDetail, updateMember, updateMemberDue, updateMemberLessons, updateMemberMonthlyFee,
 } from '../services/member.service.js';
 import { money, monthTitle } from '../utils/date.js';
 
@@ -85,9 +87,17 @@ function DetailForm({ member, detail, lessonTypes, period, onChanged }) {
   );
 }
 
-export default function MemberDetail({ member, lessonTypes, period, onChanged }) {
+export default function MemberDetail({ member, lessonTypes, period, onChanged, onDeleted }) {
+  const notify = useToast();
   const load = useCallback((options) => getMemberDetail(member.id, period, options), [member.id, period]);
   const detail = useResource(load);
+  const [confirming, setConfirming] = useState(false);
+
+  async function remove() {
+    await deleteMember(member.id);
+    notify(`${member.name} silindi.`);
+    onDeleted();
+  }
 
   const changed = () => {
     detail.reload();
@@ -109,6 +119,17 @@ export default function MemberDetail({ member, lessonTypes, period, onChanged })
           <DetailForm key={JSON.stringify(data) + member.name} member={member} detail={data} lessonTypes={lessonTypes} period={period} onChanged={changed} />
         )}
       </Load>
+      <button type="button" className="pill-button danger small delete-member" onClick={() => setConfirming(true)}>
+        <Icon name="trash" size={16} /> Üyeyi sil
+      </button>
+      {confirming && (
+        <ConfirmDialog
+          title="Üyeyi sil"
+          message={`${member.name} silinsin mi? Ders kayıtları ve ödeme geçmişi de silinir. Bu işlem geri alınamaz.`}
+          onConfirm={remove}
+          onClose={() => setConfirming(false)}
+        />
+      )}
     </section>
   );
 }

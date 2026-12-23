@@ -3,10 +3,13 @@ import { useState } from 'react';
 import useResource from '../hooks/useResource.js';
 import useNow from '../hooks/useNow.js';
 import { useToast } from '../context/toast.js';
-import { getTrainersWithFees, updateTrainerFee } from '../services/trainer.service.js';
+import { createTrainer, deleteTrainer, getTrainersWithFees, updateTrainerFee } from '../services/trainer.service.js';
 import { getSessions } from '../services/session.service.js';
 import { Load } from '../components/Feedback.jsx';
 import PageHeader from '../components/PageHeader.jsx';
+import Icon from '../components/Icon.jsx';
+import NameForm from '../components/NameForm.jsx';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { money, shortDate } from '../utils/date.js';
 import { nextSession, thisWeek } from '../utils/stats.js';
 
@@ -43,12 +46,34 @@ function FeeForm({ trainer, onSaved }) {
 
 export default function TrainersPage() {
   const now = useNow();
+  const notify = useToast();
   const trainers = useResource(getTrainersWithFees);
   const sessions = useResource(getSessions);
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState(null); // silinmek üzere seçilen eğitmen
+
+  async function add(name, hourlyFee) {
+    await createTrainer(name, hourlyFee);
+    notify(`${name} eğitmen olarak eklendi.`);
+    trainers.reload();
+  }
+
+  async function remove() {
+    await deleteTrainer(removing.id);
+    notify(`${removing.name} silindi.`);
+    trainers.reload();
+  }
+
+  // Silme penceresinde gösterilecek uyarı: dersi olan eğitmeni API zaten silmez, kullanıcıya önceden söyleriz.
+  const lessonCount = (trainer) => sessions.data?.filter((session) => session.trainerId === trainer.id).length ?? 0;
 
   return (
     <div className="page">
-      <PageHeader eyebrow="Kadro" title="Eğitmenler" description="Saatlik ücretleri güncelleyin ve haftalık ders yükünü izleyin." />
+      <PageHeader eyebrow="Kadro" title="Eğitmenler" description="Eğitmen ekleyin, ücretleri güncelleyin ve haftalık ders yükünü izleyin.">
+        <button type="button" className="pill-button primary" onClick={() => setAdding(true)}>
+          <Icon name="plus" size={18} /> Yeni eğitmen
+        </button>
+      </PageHeader>
       <Load resource={trainers} lines={4}>
         {(list) => {
           const week = sessions.data ? thisWeek(sessions.data, now) : [];
@@ -75,6 +100,9 @@ export default function TrainersPage() {
                       {next ? `Sıradaki: ${shortDate(next.date)} ${next.time} · ${next.lesson}` : 'Planlanmış dersi yok.'}
                     </p>
                     <FeeForm key={trainer.hourlyFee} trainer={trainer} onSaved={trainers.reload} />
+                    <button type="button" className="pill-button danger small" onClick={() => setRemoving(trainer)}>
+                      <Icon name="trash" size={16} /> Eğitmeni sil
+                    </button>
                   </article>
                 );
               })}
@@ -82,6 +110,21 @@ export default function TrainersPage() {
           );
         }}
       </Load>
+
+      {adding && (
+        <NameForm title="Yeni eğitmen" nameLabel="Ad soyad" numberLabel="Saatlik ücret (₺)" numberDefault={500}
+          onSubmit={add} onClose={() => setAdding(false)} />
+      )}
+      {removing && (
+        <ConfirmDialog
+          title="Eğitmeni sil"
+          message={lessonCount(removing) > 0
+            ? `${removing.name} adlı eğitmenin ${lessonCount(removing)} dersi var. Silmeden önce bu dersleri başka eğitmene verin veya silin.`
+            : `${removing.name} silinsin mi? Bu işlem geri alınamaz.`}
+          onConfirm={remove}
+          onClose={() => setRemoving(null)}
+        />
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { request } from '../api.js';
 export const getMembers = (options) => request('/api/members/getMembers', options);
 export const createMember = (name) => request('/api/members/createMember', { method: 'POST', body: { name } });
 export const updateMember = (id, name) => request(`/api/members/updateMember/${id}`, { method: 'PUT', body: { name } });
+export const deleteMember = (id) => request(`/api/members/deleteMember/${id}`, { method: 'DELETE' });
 
 export const getMemberLessons = (id, options) => request(`/api/members/getMemberLessons/${id}`, options);
 export const updateMemberLessons = (id, lessonTypeIds) =>

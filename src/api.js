@@ -31,5 +31,6 @@ export async function request(path, { method = 'GET', body, signal } = {}) {
     const problem = await response.json().catch(() => null);
     throw new Error(problemMessage(problem, response.status));
   }
+  if (response.status === 204) return null; // silme başarılı: API gövde göndermez (204 No Content)
   return response.json();
 }

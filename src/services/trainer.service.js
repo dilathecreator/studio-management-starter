@@ -5,6 +5,9 @@ export const getTrainers = (options) => request('/api/trainers/getTrainers', opt
 export const getTrainerFee = (id, options) => request(`/api/trainers/getTrainerFee/${id}`, options);
 export const updateTrainerFee = (id, hourlyFee) =>
   request(`/api/trainers/updateTrainerFee/${id}`, { method: 'PUT', body: { hourlyFee } });
+export const createTrainer = (name, hourlyFee) =>
+  request('/api/trainers/createTrainer', { method: 'POST', body: { name, hourlyFee } });
+export const deleteTrainer = (id) => request(`/api/trainers/deleteTrainer/${id}`, { method: 'DELETE' });
 
 // Her eğitmenin ücretini ekleyerek tam liste döndürür.
 export async function getTrainersWithFees(options) {

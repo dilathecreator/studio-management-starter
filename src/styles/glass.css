@@ -65,7 +65,7 @@
   background: linear-gradient(135deg, var(--shine), transparent 35%, transparent 65%, var(--shine));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
-    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
   opacity: 0.7;
   pointer-events: none;
@@ -154,7 +154,7 @@
 .rail {
   position: sticky;
   top: 24px;
-  z-index: 30;
+  z-index: 30;                /* menü ve isim etiketleri kartların üstünde dursun */
   align-self: start;
   display: flex;
   flex-direction: column;
@@ -234,7 +234,7 @@
   justify-content: space-between;
   gap: 16px;
   position: relative;
-  z-index: 20;
+  z-index: 20;                /* üst bar kartların üstünde dursun */
   padding: 10px 12px 10px 10px;
   border-radius: 999px;
 }

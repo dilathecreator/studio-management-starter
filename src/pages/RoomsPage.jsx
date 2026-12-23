@@ -1,64 +1,113 @@
-// Salonlar: her salonun bugünkü dersleri, haftalık doluluğu ve sıradaki dersi.
+// Salonlar: salon ekleme/silme, her salonun cihazları, bugünkü dersleri ve haftalık doluluğu.
+import { useState } from 'react';
 import useResource from '../hooks/useResource.js';
 import useNow from '../hooks/useNow.js';
-import { getRooms } from '../services/lookup.service.js';
+import { useToast } from '../context/toast.js';
+import { createRoom, deleteRoom, getRooms } from '../services/lookup.service.js';
 import { getSessions } from '../services/session.service.js';
+import { getDevices } from '../services/device.service.js';
 import { Load } from '../components/Feedback.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import Icon from '../components/Icon.jsx';
+import NameForm from '../components/NameForm.jsx';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import DeviceList from '../components/DeviceList.jsx';
 import { bySchedule, shortDate, studioDate } from '../utils/date.js';
 import { nextSession, thisWeek } from '../utils/stats.js';
 
 export default function RoomsPage() {
   const now = useNow();
+  const notify = useToast();
   const rooms = useResource(getRooms);
   const sessions = useResource(getSessions);
+  const devices = useResource(getDevices);
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState(null);
+
+  async function add(name) {
+    await createRoom(name);
+    notify(`${name} eklendi.`);
+    rooms.reload();
+  }
+
+  async function remove() {
+    await deleteRoom(removing.room.id);
+    notify(`${removing.room.name} silindi.`);
+    rooms.reload();
+  }
 
   return (
     <div className="page">
-      <PageHeader eyebrow="Mekân" title="Salonlar" description="Salonların bugünkü programını ve haftalık yoğunluğunu görün." />
+      <PageHeader eyebrow="Mekân" title="Salonlar" description="Salonları, içlerindeki cihazları ve haftalık yoğunluğu yönetin.">
+        <button type="button" className="pill-button primary" onClick={() => setAdding(true)}>
+          <Icon name="plus" size={18} /> Yeni salon
+        </button>
+      </PageHeader>
       <Load resource={rooms} lines={4}>
         {(list) => (
           <Load resource={sessions} lines={4}>
-            {(all) => {
-              const week = thisWeek(all, now);
-              const today = studioDate(now);
-              const loads = list.map((room) => week.filter((session) => session.roomId === room.id).length);
-              const maxLoad = Math.max(1, ...loads);
-              return (
-                <div className="card-grid">
-                  {list.map((room, index) => {
-                    const todays = all.filter((session) => session.roomId === room.id && session.date === today).sort(bySchedule);
-                    const next = nextSession(all, now, (session) => session.roomId === room.id);
-                    return (
-                      <article key={room.id} className="tile room-card">
-                        <div className="member-head">
-                          <span className="stat-icon"><Icon name="rooms" size={22} /></span>
-                          <div>
-                            <span className="eyebrow">Salon</span>
-                            <h2>{room.name}</h2>
-                          </div>
-                        </div>
-                        <div className="meter" role="img" aria-label={`Bu hafta ${loads[index]} oturum`}>
-                          <div className="meter-head"><span>Haftalık yoğunluk</span><strong>{loads[index]} oturum</strong></div>
-                          <div className="meter-track"><span style={{ width: `${(loads[index] / maxLoad) * 100}%` }} /></div>
-                        </div>
-                        <div>
-                          <span className="label">Bugün</span>
-                          {todays.length === 0
-                            ? <p className="muted small">Bugün ders yok.</p>
-                            : <ul className="mini-list">{todays.map((session) => <li key={session.id}><span className="time-pill">{session.time}</span>{session.lesson} · {session.trainer}</li>)}</ul>}
-                        </div>
-                        <p className="muted small">{next ? `Sıradaki: ${shortDate(next.date)} ${next.time} · ${next.lesson}` : 'Planlanmış ders yok.'}</p>
-                      </article>
-                    );
-                  })}
-                </div>
-              );
-            }}
+            {(all) => (
+              <Load resource={devices} lines={4}>
+                {(deviceList) => {
+                  const week = thisWeek(all, now);
+                  const today = studioDate(now);
+                  const loads = list.map((room) => week.filter((session) => session.roomId === room.id).length);
+                  const maxLoad = Math.max(1, ...loads);
+                  return (
+                    <div className="card-grid">
+                      {list.map((room, index) => {
+                        const todays = all.filter((session) => session.roomId === room.id && session.date === today).sort(bySchedule);
+                        const next = nextSession(all, now, (session) => session.roomId === room.id);
+                        const roomDevices = deviceList.filter((device) => device.roomId === room.id);
+                        const lessonCount = all.filter((session) => session.roomId === room.id).length;
+                        return (
+                          <article key={room.id} className="tile calm room-card">
+                            <div className="member-head">
+                              <span className="stat-icon"><Icon name="rooms" size={22} /></span>
+                              <div>
+                                <span className="eyebrow">Salon</span>
+                                <h2>{room.name}</h2>
+                              </div>
+                            </div>
+                            <div className="meter" role="img" aria-label={`Bu hafta ${loads[index]} oturum`}>
+                              <div className="meter-head"><span>Haftalık yoğunluk</span><strong>{loads[index]} oturum</strong></div>
+                              <div className="meter-track"><span style={{ width: `${(loads[index] / maxLoad) * 100}%` }} /></div>
+                            </div>
+                            <div>
+                              <span className="label">Bugün</span>
+                              {todays.length === 0
+                                ? <p className="muted small">Bugün ders yok.</p>
+                                : <ul className="mini-list">{todays.map((session) => <li key={session.id}><span className="time-pill">{session.time}</span>{session.lesson} · {session.trainer}</li>)}</ul>}
+                            </div>
+                            <p className="muted small">{next ? `Sıradaki: ${shortDate(next.date)} ${next.time} · ${next.lesson}` : 'Planlanmış ders yok.'}</p>
+                            <DeviceList room={room} devices={roomDevices} onChanged={devices.reload} />
+                            <button type="button" className="pill-button danger small"
+                              onClick={() => setRemoving({ room, lessonCount, deviceCount: roomDevices.length })}>
+                              <Icon name="trash" size={16} /> Salonu sil
+                            </button>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  );
+                }}
+              </Load>
+            )}
           </Load>
         )}
       </Load>
+
+      {adding && <NameForm title="Yeni salon" nameLabel="Salon adı" onSubmit={add} onClose={() => setAdding(false)} />}
+      {removing && (
+        <ConfirmDialog
+          title="Salonu sil"
+          message={removing.lessonCount > 0 || removing.deviceCount > 0
+            ? `${removing.room.name} içinde ${removing.lessonCount} ders ve ${removing.deviceCount} cihaz kaydı var. Salonu silmeden önce bunları silin veya taşıyın.`
+            : `${removing.room.name} silinsin mi? Bu işlem geri alınamaz.`}
+          onConfirm={remove}
+          onClose={() => setRemoving(null)}
+        />
+      )}
     </div>
   );
 }

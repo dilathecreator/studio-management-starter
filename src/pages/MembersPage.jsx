@@ -89,7 +89,11 @@ export default function MembersPage() {
               </section>
             );
           }
-          return <MemberDetail key={member.id} member={member} lessonTypes={lessonTypes.data} period={period} onChanged={members.reload} />;
+          return (
+            <MemberDetail key={member.id} member={member} lessonTypes={lessonTypes.data} period={period}
+              onChanged={members.reload}
+              onDeleted={() => { setSelectedId(null); members.reload(); }} />
+          );
         })()}
       </div>
     </div>

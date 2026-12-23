@@ -1,11 +1,13 @@
 // Oturum ekleme / düzenleme formu. Kaydetmeden önce salon ve eğitmen çakışmasını kontrol eder.
 import { useState } from 'react';
 import Modal from './Modal.jsx';
+import ConfirmDialog from './ConfirmDialog.jsx';
 import { Load } from './Feedback.jsx';
+import Icon from './Icon.jsx';
 import useResource from '../hooks/useResource.js';
 import { useToast } from '../context/toast.js';
 import { getLookups } from '../services/lookup.service.js';
-import { createSession, findConflict, updateSession } from '../services/session.service.js';
+import { createSession, deleteSession, findConflict, updateSession } from '../services/session.service.js';
 import { shortDate, studioDate } from '../utils/date.js';
 
 // Saat kutusu "17:00" verir, API "17.00" ister.
@@ -23,6 +25,15 @@ function Fields({ lookups, session, defaultDate, sessions, onClose, onSaved }) {
   }));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+
+  // Silme onaylanınca: API'den sil, bildirim göster, listeyi tazele, formu kapat.
+  async function remove() {
+    await deleteSession(session.id);
+    notify('Oturum silindi.');
+    onSaved();
+    onClose();
+  }
 
   const change = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
 
@@ -82,9 +93,22 @@ function Fields({ lookups, session, defaultDate, sessions, onClose, onSaved }) {
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="form-actions">
+        {session && (
+          <button type="button" className="pill-button danger push-left" onClick={() => setConfirming(true)}>
+            <Icon name="trash" size={16} /> Sil
+          </button>
+        )}
         <button type="button" className="pill-button" onClick={onClose}>Vazgeç</button>
         <button type="submit" className="pill-button primary" disabled={saving}>{saving ? 'Kaydediliyor…' : 'Kaydet'}</button>
       </div>
+      {confirming && (
+        <ConfirmDialog
+          title="Oturumu sil"
+          message={`${shortDate(session.date)} ${session.time} · ${session.lesson} (${session.room}) silinsin mi?`}
+          onConfirm={remove}
+          onClose={() => setConfirming(false)}
+        />
+      )}
     </form>
   );
 }

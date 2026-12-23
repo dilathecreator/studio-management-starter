@@ -13,7 +13,9 @@ export default function Modal({ title, onClose, children }) {
 
   useEffect(() => {
     const onKey = (event) => {
-      if (event.key === 'Escape') closeRef.current();
+      // İç içe pencere varsa (ör. silme onayı) Esc yalnızca en üstteki pencereyi kapatır.
+      const modals = document.querySelectorAll('.modal');
+      if (event.key === 'Escape' && modals[modals.length - 1] === panel.current) closeRef.current();
     };
     window.addEventListener('keydown', onKey);
     panel.current?.querySelector('input, select')?.focus(); // ilk alana odaklan

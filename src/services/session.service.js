@@ -5,6 +5,7 @@ export const getTodaySessions = (options) => request('/api/sessions/getTodaySess
 export const getSessions = (options) => request('/api/sessions/getSessions', options);
 export const createSession = (session) => request('/api/sessions/createSession', { method: 'POST', body: session });
 export const updateSession = (id, session) => request(`/api/sessions/updateSession/${id}`, { method: 'PUT', body: session });
+export const deleteSession = (id) => request(`/api/sessions/deleteSession/${id}`, { method: 'DELETE' });
 
 // API aynı salona veya aynı eğitmene aynı saatte iki ders yazılmasını engellemiyor; bu kontrolü panel yapar.
 export function findConflict(sessions, draft, ignoreId) {

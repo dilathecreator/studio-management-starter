@@ -27,3 +27,22 @@ bu 3 soruya sırasıyla bakılmalı:
 1- Dosya kaydolmuş mu? (cmd+s atmış mıyız?)
 2- Commit oluşturulmuş mu?
 3- Doğru branch'e push edilmiş mi?
+
+10.12.2026
+KLASÖR YAPILARI ve GÖREVLERİ
+HOMEPAGE: Ana sayfada hangi kartın ve tablonun olacağını belirler. 
+DASHBOARD LAYOUT: bütün ekranlara ortak bir çerçeve verir.
+SIDEBAR, STATCARD ve SCHEDULE TABLE: kendi görevleri olan bileşenlerdir. 
+Bir ekranın özel metnini değiştirirken pages, tüm ekranlardaki ortak menüyü deiştirirken components/Sidebar.jsx açılır.
+Renk ve tipografi örnekleri studio-theme.css içindedir. 
+Tüm dosyaları birebir kopyalamak yerine sorumluluk ayrımına bakarız.
+App.Jsx: url'deki sayfa adını okuyup content değişkenine o ekranın jsx'ini koyar. 
+Açılış ve kapanış </DashboardLayout> etiketleri arasında gönderilen o ekran, layout fonksiyonuna children adıyla ulaşır.
+
+örneğin menüden üyeler ekranına geçince homepage yerine members page görünür. 
+menü ve footer aynı ortak dosyalardan gelmeye devam eder.
+
+BACKEND SERVİSİNİN İSTEĞİ NEREDE BAŞLAR?
+Homepage; hangi adresi istediğini belirtir.
+useResource.js bu istek için loading, data, error durumunu tutar ve api.js içindeki request fonksiyonunu çağırır. 
+Request, VITE_API_URL ile endpoint yolunu birleştirir.

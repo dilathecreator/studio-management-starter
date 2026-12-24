@@ -1,52 +1,66 @@
-// Seçili üyenin detay paneli: ad, kayıtlı dersler, aylık aidat ve bu ayın ödeme durumu.
+// Seçili üyenin detay paneli: ad ve aylık aidat (Düzenle), kayıtlı dersler ve bu ayın ödeme durumu.
+// Her değişiklikten önce "onaylıyor musunuz?" penceresi çıkar.
 import { useCallback, useState } from 'react';
 import useResource from '../hooks/useResource.js';
 import { useToast } from '../context/toast.js';
 import { Load } from './Feedback.jsx';
 import Icon from './Icon.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
+import EditDialog from './EditDialog.jsx';
 import {
   deleteMember, getMemberDetail, updateMember, updateMemberDue, updateMemberLessons, updateMemberMonthlyFee,
 } from '../services/member.service.js';
 import { money, monthTitle } from '../utils/date.js';
+import { moneyRule, nameRule } from '../utils/rules.js';
 
-function DetailForm({ member, detail, lessonTypes, period, onChanged }) {
+function DetailBody({ member, detail, lessonTypes, period, onChanged }) {
   const notify = useToast();
-  const [name, setName] = useState(member.name);
-  const [fee, setFee] = useState(String(detail.monthlyFee));
   const [lessonIds, setLessonIds] = useState(detail.lessonIds);
-  const [busy, setBusy] = useState('');
-
-  // Her kaydetme işlemi aynı kalıbı izler: API'ye gönder, bildirim göster, listeyi tazele.
-  async function run(key, action, message) {
-    setBusy(key);
-    try {
-      await action();
-      notify(message);
-      onChanged();
-    } catch (error) {
-      notify(error.message, 'error');
-    } finally {
-      setBusy('');
-    }
-  }
+  const [dialog, setDialog] = useState(null); // 'edit' | 'lessons' | 'due' | null
 
   const toggleLesson = (id) =>
     setLessonIds((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]));
 
-  const feeNumber = Number(fee);
-  const feeValid = fee !== '' && feeNumber >= 0 && feeNumber <= 1000000;
-  const lessonsChanged = [...lessonIds].sort().join() !== [...detail.lessonIds].sort().join();
+  const nameOf = (id) => lessonTypes.find((lesson) => lesson.id === id)?.name;
+  const added = lessonIds.filter((id) => !detail.lessonIds.includes(id)).map(nameOf);
+  const removed = detail.lessonIds.filter((id) => !lessonIds.includes(id)).map(nameOf);
+
+  // Ad ve aidat aynı pencerede düzenlenir; sadece değişen alan için API çağrılır.
+  async function saveProfile({ name, monthlyFee }) {
+    if (name !== member.name) await updateMember(member.id, name);
+    if (monthlyFee !== detail.monthlyFee) await updateMemberMonthlyFee(member.id, monthlyFee);
+    notify('Üye bilgileri güncellendi.');
+    onChanged();
+  }
+
+  async function saveLessons() {
+    await updateMemberLessons(member.id, lessonIds);
+    notify('Ders kayıtları güncellendi.');
+    onChanged();
+  }
+
+  async function toggleDue() {
+    await updateMemberDue(member.id, period, detail.due.amount, !detail.due.isPaid);
+    notify(detail.due.isPaid ? 'Ödeme geri alındı.' : 'Ödeme alındı olarak işaretlendi.');
+    onChanged();
+  }
+
+  const lessonMessage = [
+    added.length ? `Eklenecek: ${added.join(', ')}` : '',
+    removed.length ? `Çıkarılacak: ${removed.join(', ')}` : '',
+  ].filter(Boolean).join(' · ');
 
   return (
     <div className="detail-sections">
-      <form className="detail-block" onSubmit={(event) => {
-        event.preventDefault();
-        run('name', () => updateMember(member.id, name.trim()), 'Üye adı güncellendi.');
-      }}>
-        <label>Ad soyad<input value={name} onChange={(event) => setName(event.target.value)} maxLength={100} /></label>
-        <button type="submit" className="pill-button small" disabled={busy === 'name' || name.trim().length < 2 || name.trim() === member.name}>Kaydet</button>
-      </form>
+      <div className="detail-block profile-block">
+        <dl className="figures">
+          <div><dt>Ad soyad</dt><dd>{member.name}</dd></div>
+          <div><dt>Aylık aidat</dt><dd>{money(detail.monthlyFee)}</dd></div>
+        </dl>
+        <button type="button" className="pill-button small" onClick={() => setDialog('edit')}>
+          <Icon name="edit" size={16} /> Düzenle
+        </button>
+      </div>
 
       <div className="detail-block">
         <span className="label">Kayıtlı dersler</span>
@@ -57,19 +71,10 @@ function DetailForm({ member, detail, lessonTypes, period, onChanged }) {
             </button>
           ))}
         </div>
-        <button type="button" className="pill-button small" disabled={busy === 'lessons' || !lessonsChanged}
-          onClick={() => run('lessons', () => updateMemberLessons(member.id, lessonIds), 'Ders kayıtları güncellendi.')}>
+        <button type="button" className="pill-button small" disabled={!lessonMessage} onClick={() => setDialog('lessons')}>
           Dersleri kaydet
         </button>
       </div>
-
-      <form className="detail-block" onSubmit={(event) => {
-        event.preventDefault();
-        run('fee', () => updateMemberMonthlyFee(member.id, feeNumber), 'Aylık aidat güncellendi.');
-      }}>
-        <label>Aylık aidat (₺)<input type="number" min="0" max="1000000" step="50" value={fee} onChange={(event) => setFee(event.target.value)} /></label>
-        <button type="submit" className="pill-button small" disabled={busy === 'fee' || !feeValid || feeNumber === detail.monthlyFee}>Kaydet</button>
-      </form>
 
       <div className="detail-block due-block">
         <div>
@@ -77,12 +82,27 @@ function DetailForm({ member, detail, lessonTypes, period, onChanged }) {
           <strong>{money(detail.due.amount)}</strong>
           <span className={`status ${detail.due.isPaid ? 'paid' : 'unpaid'}`}>{detail.due.isPaid ? 'Ödendi' : 'Bekleniyor'}</span>
         </div>
-        <button type="button" className={`pill-button small${detail.due.isPaid ? '' : ' primary'}`} disabled={busy === 'due'}
-          onClick={() => run('due', () => updateMemberDue(member.id, period, detail.due.amount, !detail.due.isPaid),
-            detail.due.isPaid ? 'Ödeme geri alındı.' : 'Ödeme alındı olarak işaretlendi.')}>
+        <button type="button" className={`pill-button small${detail.due.isPaid ? '' : ' primary'}`} onClick={() => setDialog('due')}>
           {detail.due.isPaid ? 'Ödenmedi yap' : 'Ödendi işaretle'}
         </button>
       </div>
+
+      {dialog === 'edit' && (
+        <EditDialog title="Üyeyi düzenle" initial={{ name: member.name, monthlyFee: detail.monthlyFee }} onSave={saveProfile} onClose={() => setDialog(null)}
+          fields={[
+            { name: 'name', label: 'Ad soyad', validate: nameRule('Ad soyad') },
+            { name: 'monthlyFee', label: 'Aylık aidat (₺)', type: 'number', min: 0, step: 50, validate: moneyRule('Aylık aidat'), format: (value) => money(Number(value)) },
+          ]} />
+      )}
+      {dialog === 'lessons' && (
+        <ConfirmDialog title="Değişiklikleri onaylıyor musunuz?" message={`${member.name} için ders kayıtları: ${lessonMessage}`}
+          tone="primary" confirmLabel="Onayla ve kaydet" busyLabel="Kaydediliyor…" onConfirm={saveLessons} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'due' && (
+        <ConfirmDialog title="Değişiklikleri onaylıyor musunuz?"
+          message={`${member.name} · ${monthTitle(period)} ödemesi (${money(detail.due.amount)}): ${detail.due.isPaid ? 'Ödendi → Bekleniyor' : 'Bekleniyor → Ödendi'}`}
+          tone="primary" confirmLabel="Onayla ve kaydet" busyLabel="Kaydediliyor…" onConfirm={toggleDue} onClose={() => setDialog(null)} />
+      )}
     </div>
   );
 }
@@ -93,19 +113,19 @@ export default function MemberDetail({ member, lessonTypes, period, onChanged, o
   const detail = useResource(load);
   const [confirming, setConfirming] = useState(false);
 
+  const changed = () => {
+    detail.reload();
+    onChanged();
+  };
+
   async function remove() {
     await deleteMember(member.id);
     notify(`${member.name} silindi.`);
     onDeleted();
   }
 
-  const changed = () => {
-    detail.reload();
-    onChanged();
-  };
-
   return (
-    <section className="tile member-detail" aria-labelledby="member-title">
+    <section className="tile calm member-detail" aria-labelledby="member-title">
       <div className="member-head">
         <span className="avatar large" aria-hidden="true">{member.name.slice(0, 1)}</span>
         <div>
@@ -115,8 +135,8 @@ export default function MemberDetail({ member, lessonTypes, period, onChanged, o
       </div>
       <Load resource={detail} lines={5}>
         {(data) => (
-          // key: veri değişince form yeni değerlerle baştan kurulur
-          <DetailForm key={JSON.stringify(data) + member.name} member={member} detail={data} lessonTypes={lessonTypes} period={period} onChanged={changed} />
+          // key: veri değişince içerik yeni değerlerle baştan kurulur
+          <DetailBody key={JSON.stringify(data) + member.name} member={member} detail={data} lessonTypes={lessonTypes} period={period} onChanged={changed} />
         )}
       </Load>
       <button type="button" className="pill-button danger small delete-member" onClick={() => setConfirming(true)}>

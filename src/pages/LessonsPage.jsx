@@ -3,7 +3,7 @@ import { useState } from 'react';
 import useResource from '../hooks/useResource.js';
 import useNow from '../hooks/useNow.js';
 import { useToast } from '../context/toast.js';
-import { createLessonType, deleteLessonType, getLessonTypes } from '../services/lookup.service.js';
+import { createLessonType, deleteLessonType, getLessonTypes, updateLessonType } from '../services/lookup.service.js';
 import { getSessions } from '../services/session.service.js';
 import { getEnrollmentCounts } from '../services/member.service.js';
 import { Load } from '../components/Feedback.jsx';
@@ -11,6 +11,8 @@ import PageHeader from '../components/PageHeader.jsx';
 import Icon from '../components/Icon.jsx';
 import NameForm from '../components/NameForm.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import EditDialog from '../components/EditDialog.jsx';
+import { nameRule } from '../utils/rules.js';
 import { shortDate } from '../utils/date.js';
 import { nextSession, thisWeek } from '../utils/stats.js';
 
@@ -22,11 +24,20 @@ export default function LessonsPage() {
   const enrollments = useResource(getEnrollmentCounts);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState(null);
+  const [editing, setEditing] = useState(null);
 
   async function add(name) {
     await createLessonType(name);
     notify(`${name} dersi eklendi.`);
     lessonTypes.reload();
+  }
+
+  // Ders adı değişince takvimdeki oturumlar ve üye kayıtları da yeni adı gösterir (hepsi dersin numarasına bağlı).
+  async function save({ name }) {
+    await updateLessonType(editing.id, name);
+    notify(`Ders adı “${name}” olarak güncellendi.`);
+    lessonTypes.reload();
+    sessions.reload();
   }
 
   async function remove() {
@@ -86,10 +97,15 @@ export default function LessonsPage() {
                         <p className="muted small">
                           {next ? `Sıradaki: ${shortDate(next.date)} ${next.time} · ${next.room}` : 'Planlanmış oturum yok.'}
                         </p>
-                        <button type="button" className="pill-button danger small"
-                          onClick={() => setRemoving({ lesson, sessionCount: lessonSessions.length, memberCount })}>
-                          <Icon name="trash" size={16} /> Dersi sil
-                        </button>
+                        <div className="card-actions">
+                          <button type="button" className="pill-button small" onClick={() => setEditing(lesson)}>
+                            <Icon name="edit" size={16} /> Düzenle
+                          </button>
+                          <button type="button" className="pill-button danger small"
+                            onClick={() => setRemoving({ lesson, sessionCount: lessonSessions.length, memberCount })}>
+                            <Icon name="trash" size={16} /> Dersi sil
+                          </button>
+                        </div>
                       </article>
                     );
                   })}
@@ -101,6 +117,10 @@ export default function LessonsPage() {
       </Load>
 
       {adding && <NameForm title="Yeni ders" nameLabel="Ders adı (ör. Meditasyon)" onSubmit={add} onClose={() => setAdding(false)} />}
+      {editing && (
+        <EditDialog title="Dersi düzenle" initial={editing} onSave={save} onClose={() => setEditing(null)}
+          fields={[{ name: 'name', label: 'Ders adı', validate: nameRule('Ders adı') }]} />
+      )}
       {removing && (
         <ConfirmDialog title="Dersi sil" message={removeMessage(removing)} onConfirm={remove} onClose={() => setRemoving(null)} />
       )}

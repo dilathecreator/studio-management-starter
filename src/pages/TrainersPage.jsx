@@ -1,48 +1,19 @@
-// Eğitmenler: saatlik ücret düzenleme, bu haftaki ders yükü ve sıradaki dersi.
+// Eğitmenler: ekleme, düzenleme (ad ve saatlik ücret), silme; bu haftaki ders yükü ve sıradaki dersi.
 import { useState } from 'react';
 import useResource from '../hooks/useResource.js';
 import useNow from '../hooks/useNow.js';
 import { useToast } from '../context/toast.js';
-import { createTrainer, deleteTrainer, getTrainersWithFees, updateTrainerFee } from '../services/trainer.service.js';
+import { createTrainer, deleteTrainer, getTrainersWithFees, updateTrainer } from '../services/trainer.service.js';
 import { getSessions } from '../services/session.service.js';
 import { Load } from '../components/Feedback.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import Icon from '../components/Icon.jsx';
 import NameForm from '../components/NameForm.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import EditDialog from '../components/EditDialog.jsx';
+import { moneyRule, nameRule } from '../utils/rules.js';
 import { money, shortDate } from '../utils/date.js';
 import { nextSession, thisWeek } from '../utils/stats.js';
-
-function FeeForm({ trainer, onSaved }) {
-  const notify = useToast();
-  const [fee, setFee] = useState(String(trainer.hourlyFee));
-  const [saving, setSaving] = useState(false);
-  const value = Number(fee);
-  const valid = fee !== '' && value >= 0 && value <= 1000000;
-
-  async function save(event) {
-    event.preventDefault();
-    setSaving(true);
-    try {
-      await updateTrainerFee(trainer.id, value);
-      notify(`${trainer.name} için saatlik ücret ${money(value)} oldu.`);
-      onSaved();
-    } catch (error) {
-      notify(error.message, 'error');
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <form className="inline-form" onSubmit={save}>
-      <label className="grow">Saatlik ücret (₺)
-        <input type="number" min="0" max="1000000" step="50" value={fee} onChange={(event) => setFee(event.target.value)} />
-      </label>
-      <button type="submit" className="pill-button small" disabled={saving || !valid || value === trainer.hourlyFee}>Kaydet</button>
-    </form>
-  );
-}
 
 export default function TrainersPage() {
   const now = useNow();
@@ -51,11 +22,19 @@ export default function TrainersPage() {
   const sessions = useResource(getSessions);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState(null); // silinmek üzere seçilen eğitmen
+  const [editing, setEditing] = useState(null);   // düzenlenen eğitmen
 
   async function add(name, hourlyFee) {
     await createTrainer(name, hourlyFee);
     notify(`${name} eğitmen olarak eklendi.`);
     trainers.reload();
+  }
+
+  async function save({ name, hourlyFee }) {
+    await updateTrainer(editing.id, name, hourlyFee);
+    notify(`${name} güncellendi.`);
+    trainers.reload();
+    sessions.reload();
   }
 
   async function remove() {
@@ -99,10 +78,17 @@ export default function TrainersPage() {
                     <p className="muted small">
                       {next ? `Sıradaki: ${shortDate(next.date)} ${next.time} · ${next.lesson}` : 'Planlanmış dersi yok.'}
                     </p>
-                    <FeeForm key={trainer.hourlyFee} trainer={trainer} onSaved={trainers.reload} />
-                    <button type="button" className="pill-button danger small" onClick={() => setRemoving(trainer)}>
-                      <Icon name="trash" size={16} /> Eğitmeni sil
-                    </button>
+                    <dl className="figures">
+                      <div><dt>Saatlik ücret</dt><dd>{money(trainer.hourlyFee)}</dd></div>
+                    </dl>
+                    <div className="card-actions">
+                      <button type="button" className="pill-button small" onClick={() => setEditing(trainer)}>
+                        <Icon name="edit" size={16} /> Düzenle
+                      </button>
+                      <button type="button" className="pill-button danger small" onClick={() => setRemoving(trainer)}>
+                        <Icon name="trash" size={16} /> Eğitmeni sil
+                      </button>
+                    </div>
                   </article>
                 );
               })}
@@ -114,6 +100,13 @@ export default function TrainersPage() {
       {adding && (
         <NameForm title="Yeni eğitmen" nameLabel="Ad soyad" numberLabel="Saatlik ücret (₺)" numberDefault={500}
           onSubmit={add} onClose={() => setAdding(false)} />
+      )}
+      {editing && (
+        <EditDialog title="Eğitmeni düzenle" initial={editing} onSave={save} onClose={() => setEditing(null)}
+          fields={[
+            { name: 'name', label: 'Ad soyad', validate: nameRule('Ad soyad') },
+            { name: 'hourlyFee', label: 'Saatlik ücret (₺)', type: 'number', min: 0, step: 50, validate: moneyRule('Saatlik ücret'), format: (value) => money(Number(value)) },
+          ]} />
       )}
       {removing && (
         <ConfirmDialog

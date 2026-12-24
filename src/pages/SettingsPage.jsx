@@ -1,4 +1,4 @@
-// Ayarlar: tema seçimi, giriş ekranı ve diğer sayfalar için arka plan seçimi, API bağlantı testi.
+// Ayarlar: tema seçimi; giriş ekranı, Genel Bakış ve diğer sayfalar için arka plan seçimi; API bağlantı testi.
 import { useState } from 'react';
 import { useSettings } from '../context/settings.js';
 import { themes } from '../data/themes.js';
@@ -26,7 +26,9 @@ function BackgroundPicker({ label, value, onChange }) {
 }
 
 export default function SettingsPage() {
-  const { theme, setTheme, homeBackground, setHomeBackground, pageBackground, setPageBackground } = useSettings();
+  const {
+    theme, setTheme, homeBackground, setHomeBackground, pageBackground, setPageBackground, loginBackground, setLoginBackground,
+  } = useSettings();
   const [status, setStatus] = useState({ state: 'idle', text: '' });
 
   async function testConnection() {
@@ -60,7 +62,8 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <div className="split even">
+      <div className="bg-pickers">
+        <BackgroundPicker label="Giriş ekranı" value={loginBackground} onChange={setLoginBackground} />
         <BackgroundPicker label="Genel Bakış" value={homeBackground} onChange={setHomeBackground} />
         <BackgroundPicker label="Diğer sayfalar" value={pageBackground} onChange={setPageBackground} />
       </div>

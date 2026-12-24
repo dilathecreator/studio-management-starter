@@ -18,6 +18,15 @@ export const getMemberDue = (id, period, options) => request(`/api/members/getMe
 export const updateMemberDue = (id, period, amount, isPaid) =>
   request(`/api/members/updateMemberDue/${id}/${period}`, { method: 'PUT', body: { amount, isPaid } });
 
+// Her ders türüne kaç üyenin kayıtlı olduğunu sayar: { 1: 4, 2: 3, ... }
+export async function getEnrollmentCounts(options) {
+  const members = await getMembers(options);
+  const lists = await Promise.all(members.map((member) => getMemberLessons(member.id, options)));
+  const counts = {};
+  lists.forEach((list) => list.lessons.forEach((lesson) => { counts[lesson.id] = (counts[lesson.id] || 0) + 1; }));
+  return counts;
+}
+
 // Bir dönemin bütün üyeleri için aidat kaydını getirir: [{ id, name, due }]
 export async function getMembersWithDues(period, options) {
   const members = await getMembers(options);

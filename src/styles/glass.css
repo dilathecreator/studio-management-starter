@@ -116,6 +116,17 @@
   opacity: 1;
 }
 
+/* İçine yazı yazılan kartlar: fare üzerinde değilken (yalnızca klavye odağı varken) cam buzlu kalır,
+   böylece yazarken arkadaki fotoğraf yazıları zorlamaz. Çerçeve vurgusu korunur. */
+.tile.calm:focus-within:not(:hover) {
+  background: linear-gradient(135deg,
+    rgba(var(--glass), calc(var(--glass-alpha) + 0.12)),
+    rgba(var(--glass), var(--glass-alpha)));
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(180%);
+  backdrop-filter: blur(var(--blur)) saturate(180%);
+  text-shadow: none;
+}
+
 /* İçinde form olan geniş kartlarda büyüme hissi daha az olsun. */
 .tile.calm:hover,
 .tile.calm:focus-within {

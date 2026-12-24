@@ -1,9 +1,11 @@
-// Aidat ve eğitmen ücreti dışındaki gelir-gider kayıtları: ekleme formu ve silinebilir liste.
+// Aidat ve eğitmen ücreti dışındaki gelir-gider kayıtları: ekleme formu, düzenlenebilir ve silinebilir liste.
 import { useState } from 'react';
 import Icon from './Icon.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
+import EditDialog from './EditDialog.jsx';
+import { dateRule, moneyRule, nameRule } from '../utils/rules.js';
 import { useToast } from '../context/toast.js';
-import { createFinanceEntry, deleteFinanceEntry } from '../services/finance.service.js';
+import { createFinanceEntry, deleteFinanceEntry, updateFinanceEntry } from '../services/finance.service.js';
 import { money, shortDate, studioDate } from '../utils/date.js';
 
 export default function FinanceEntries({ period, entries, onChanged }) {
@@ -13,6 +15,7 @@ export default function FinanceEntries({ period, entries, onChanged }) {
   const [form, setForm] = useState({ date: today.startsWith(period) ? today : `${period}-01`, title: '', kind: 'expense', amount: '' });
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState(null);
+  const [editing, setEditing] = useState(null);
 
   const change = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
   const amount = Number(form.amount);
@@ -31,6 +34,12 @@ export default function FinanceEntries({ period, entries, onChanged }) {
     } finally {
       setSaving(false);
     }
+  }
+
+  async function save(values) {
+    await updateFinanceEntry(editing.id, values);
+    notify('Kayıt güncellendi.');
+    onChanged();
   }
 
   async function remove() {
@@ -66,6 +75,9 @@ export default function FinanceEntries({ period, entries, onChanged }) {
             <strong className={entry.kind === 'income' ? 'positive' : 'negative'}>
               {entry.kind === 'income' ? '+' : '−'}{money(entry.amount)}
             </strong>
+            <button type="button" className="icon-button tiny edit" aria-label={`${entry.title} kaydını düzenle`} onClick={() => setEditing(entry)}>
+              <Icon name="edit" size={14} />
+            </button>
             <button type="button" className="icon-button tiny" aria-label={`${entry.title} kaydını sil`} onClick={() => setRemoving(entry)}>
               <Icon name="trash" size={14} />
             </button>
@@ -73,6 +85,15 @@ export default function FinanceEntries({ period, entries, onChanged }) {
         ))}
       </ul>
 
+      {editing && (
+        <EditDialog title="Kaydı düzenle" initial={editing} onSave={save} onClose={() => setEditing(null)}
+          fields={[
+            { name: 'date', label: 'Tarih', type: 'date', validate: dateRule, format: (value) => shortDate(value) },
+            { name: 'title', label: 'Açıklama', validate: nameRule('Açıklama') },
+            { name: 'kind', label: 'Tür', type: 'select', options: [{ value: 'expense', label: 'Gider' }, { value: 'income', label: 'Gelir' }] },
+            { name: 'amount', label: 'Tutar (₺)', type: 'number', min: 0.01, step: 0.01, validate: moneyRule('Tutar', { positive: true }), format: (value) => money(Number(value)) },
+          ]} />
+      )}
       {removing && (
         <ConfirmDialog title="Kaydı sil"
           message={`“${removing.title}” (${removing.kind === 'income' ? 'gelir' : 'gider'}, ${money(removing.amount)}) silinsin mi?`}

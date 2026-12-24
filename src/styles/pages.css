@@ -962,3 +962,56 @@ button.list-row:hover {
   margin-top: 6px;
   padding: 13px 20px;
 }
+
+/* ---------- Düzenleme ve onay ---------- */
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.icon-button.tiny.edit:hover {
+  background: var(--solid);
+  color: var(--on-solid);
+}
+
+.confirm-icon.primary {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+
+.confirm h3 {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.change-list {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.change-list li {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--inner);
+}
+
+.change-list .label { margin: 0; }
+.change-list .old { color: var(--ink-3); text-decoration: line-through; overflow-wrap: anywhere; }
+.change-list strong { overflow-wrap: anywhere; }
+.change-list svg { color: var(--accent); }
+
+.profile-block { width: 100%; }
+.profile-block .figures { width: 100%; }
+
+.person-card > .card-actions,
+.room-card > .card-actions,
+.lesson-card > .card-actions { justify-self: start; }

@@ -1,9 +1,9 @@
-// Salonlar: salon ekleme/silme, her salonun cihazları, bugünkü dersleri ve haftalık doluluğu.
+// Salonlar: salon ekleme/düzenleme/silme, her salonun cihazları, bugünkü dersleri ve haftalık doluluğu.
 import { useState } from 'react';
 import useResource from '../hooks/useResource.js';
 import useNow from '../hooks/useNow.js';
 import { useToast } from '../context/toast.js';
-import { createRoom, deleteRoom, getRooms } from '../services/lookup.service.js';
+import { createRoom, deleteRoom, getRooms, updateRoom } from '../services/lookup.service.js';
 import { getSessions } from '../services/session.service.js';
 import { getDevices } from '../services/device.service.js';
 import { Load } from '../components/Feedback.jsx';
@@ -12,6 +12,8 @@ import Icon from '../components/Icon.jsx';
 import NameForm from '../components/NameForm.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import DeviceList from '../components/DeviceList.jsx';
+import EditDialog from '../components/EditDialog.jsx';
+import { nameRule } from '../utils/rules.js';
 import { bySchedule, shortDate, studioDate } from '../utils/date.js';
 import { nextSession, thisWeek } from '../utils/stats.js';
 
@@ -23,11 +25,20 @@ export default function RoomsPage() {
   const devices = useResource(getDevices);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState(null);
+  const [editing, setEditing] = useState(null);
 
   async function add(name) {
     await createRoom(name);
     notify(`${name} eklendi.`);
     rooms.reload();
+  }
+
+  async function save({ name }) {
+    await updateRoom(editing.id, name);
+    notify(`Salon adı “${name}” olarak güncellendi.`);
+    rooms.reload();
+    sessions.reload();
+    devices.reload();
   }
 
   async function remove() {
@@ -80,11 +91,16 @@ export default function RoomsPage() {
                                 : <ul className="mini-list">{todays.map((session) => <li key={session.id}><span className="time-pill">{session.time}</span>{session.lesson} · {session.trainer}</li>)}</ul>}
                             </div>
                             <p className="muted small">{next ? `Sıradaki: ${shortDate(next.date)} ${next.time} · ${next.lesson}` : 'Planlanmış ders yok.'}</p>
-                            <DeviceList room={room} devices={roomDevices} onChanged={devices.reload} />
-                            <button type="button" className="pill-button danger small"
-                              onClick={() => setRemoving({ room, lessonCount, deviceCount: roomDevices.length })}>
-                              <Icon name="trash" size={16} /> Salonu sil
-                            </button>
+                            <DeviceList room={room} rooms={list} devices={roomDevices} onChanged={devices.reload} />
+                            <div className="card-actions">
+                              <button type="button" className="pill-button small" onClick={() => setEditing(room)}>
+                                <Icon name="edit" size={16} /> Düzenle
+                              </button>
+                              <button type="button" className="pill-button danger small"
+                                onClick={() => setRemoving({ room, lessonCount, deviceCount: roomDevices.length })}>
+                                <Icon name="trash" size={16} /> Salonu sil
+                              </button>
+                            </div>
                           </article>
                         );
                       })}
@@ -98,6 +114,10 @@ export default function RoomsPage() {
       </Load>
 
       {adding && <NameForm title="Yeni salon" nameLabel="Salon adı" onSubmit={add} onClose={() => setAdding(false)} />}
+      {editing && (
+        <EditDialog title="Salonu düzenle" initial={editing} onSave={save} onClose={() => setEditing(null)}
+          fields={[{ name: 'name', label: 'Salon adı', validate: nameRule('Salon adı') }]} />
+      )}
       {removing && (
         <ConfirmDialog
           title="Salonu sil"

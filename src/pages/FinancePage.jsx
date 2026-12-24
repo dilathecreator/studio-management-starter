@@ -10,6 +10,7 @@ import { ErrorNote, Skeleton } from '../components/Feedback.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import Icon from '../components/Icon.jsx';
 import FinanceEntries from '../components/FinanceEntries.jsx';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import { addDays, money, monthTitle, studioDate } from '../utils/date.js';
 import { inMonth } from '../utils/stats.js';
 
@@ -32,7 +33,7 @@ const sum = (list) => list.reduce((total, entry) => total + entry.amount, 0);
 export default function FinancePage() {
   const notify = useToast();
   const [period, setPeriod] = useState(() => studioDate().slice(0, 7));
-  const [busyId, setBusyId] = useState(0);
+  const [paying, setPaying] = useState(null); // ödeme durumu değiştirilecek üye (onay penceresi için)
 
   // Dört kaynak: aidatlar, eğitmenler, oturumlar ve diğer gelir-gider kayıtları.
   const loadDues = useCallback((options) => getMembersWithDues(period, options), [period]);
@@ -42,17 +43,11 @@ export default function FinancePage() {
   const sessions = useResource(getSessions);
   const entries = useResource(loadEntries);
 
-  async function togglePaid(member) {
-    setBusyId(member.id);
-    try {
-      await updateMemberDue(member.id, period, member.due.amount, !member.due.isPaid);
-      notify(`${member.name}: ${member.due.isPaid ? 'ödeme geri alındı' : 'ödeme alındı'}.`);
-      dues.reload();
-    } catch (error) {
-      notify(error.message, 'error');
-    } finally {
-      setBusyId(0);
-    }
+  async function togglePaid() {
+    const member = paying;
+    await updateMemberDue(member.id, period, member.due.amount, !member.due.isPaid);
+    notify(`${member.name}: ${member.due.isPaid ? 'ödeme geri alındı' : 'ödeme alındı'}.`);
+    dues.reload();
   }
 
   const resources = [dues, trainers, sessions, entries];
@@ -128,8 +123,8 @@ export default function FinancePage() {
                   <li key={member.id} className="list-row static">
                     <span className="initial" aria-hidden="true">{member.name.slice(0, 1)}</span>
                     <span className="list-name">{member.name}<small>{money(member.due.amount)}</small></span>
-                    <button type="button" className={`status-button ${member.due.isPaid ? 'paid' : 'unpaid'}`} disabled={busyId === member.id}
-                      onClick={() => togglePaid(member)} aria-label={`${member.name}: ${member.due.isPaid ? 'ödendi, geri al' : 'bekleniyor, ödendi işaretle'}`}>
+                    <button type="button" className={`status-button ${member.due.isPaid ? 'paid' : 'unpaid'}`}
+                      onClick={() => setPaying(member)} aria-label={`${member.name}: ${member.due.isPaid ? 'ödendi, geri al' : 'bekleniyor, ödendi işaretle'}`}>
                       {member.due.isPaid ? 'Ödendi' : 'Bekleniyor'}
                     </button>
                   </li>
@@ -139,6 +134,12 @@ export default function FinancePage() {
           </div>
         );
       })()}
+
+      {paying && (
+        <ConfirmDialog title="Değişiklikleri onaylıyor musunuz?"
+          message={`${paying.name} · ${monthTitle(period)} ödemesi (${money(paying.due.amount)}): ${paying.due.isPaid ? 'Ödendi → Bekleniyor' : 'Bekleniyor → Ödendi'}`}
+          tone="primary" confirmLabel="Onayla ve kaydet" busyLabel="Kaydediliyor…" onConfirm={togglePaid} onClose={() => setPaying(null)} />
+      )}
     </div>
   );
 }

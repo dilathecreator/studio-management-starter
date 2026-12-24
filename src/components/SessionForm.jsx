@@ -26,6 +26,7 @@ function Fields({ lookups, session, defaultDate, sessions, onClose, onSaved }) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [pending, setPending] = useState(null); // düzenlemede onay bekleyen yeni değerler
 
   // Silme onaylanınca: API'den sil, bildirim göster, listeyi tazele, formu kapat.
   async function remove() {
@@ -54,6 +55,12 @@ function Fields({ lookups, session, defaultDate, sessions, onClose, onSaved }) {
       return setError(`Çakışma: ${shortDate(conflict.date)} ${conflict.time} saatinde ${reason} (${conflict.lesson}).`);
     }
 
+    // Var olan oturum değiştiriliyorsa önce "onaylıyor musunuz?" ekranı gösterilir.
+    if (session) return setPending(draft);
+    await save(draft);
+  }
+
+  async function save(draft) {
     setSaving(true);
     setError('');
     try {
@@ -66,6 +73,41 @@ function Fields({ lookups, session, defaultDate, sessions, onClose, onSaved }) {
       setError(requestError.message);
       setSaving(false);
     }
+  }
+
+  if (pending) {
+    const nameIn = (list, id) => list.find((item) => item.id === id)?.name;
+    const rows = [
+      ['Tarih', shortDate(session.date), shortDate(pending.date)],
+      ['Saat', session.time, pending.time],
+      ['Ders', session.lesson, nameIn(lookups.lessonTypes, pending.lessonTypeId)],
+      ['Salon', session.room, nameIn(lookups.rooms, pending.roomId)],
+      ['Eğitmen', session.trainer, nameIn(lookups.trainers, pending.trainerId)],
+    ].filter(([, before, after]) => before !== after);
+    return (
+      <div className="confirm">
+        <h3>Değişiklikleri onaylıyor musunuz?</h3>
+        {rows.length === 0 ? <p className="muted">Hiçbir alan değişmedi.</p> : (
+          <ul className="change-list">
+            {rows.map(([label, before, after]) => (
+              <li key={label}>
+                <span className="label">{label}</span>
+                <span className="old">{before}</span>
+                <Icon name="arrow" size={16} />
+                <strong>{after}</strong>
+              </li>
+            ))}
+          </ul>
+        )}
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <div className="form-actions">
+          <button type="button" className="pill-button" onClick={() => { setPending(null); setError(''); }} disabled={saving}>Geri dön</button>
+          <button type="button" className="pill-button primary" onClick={() => save(pending)} disabled={saving || rows.length === 0}>
+            {saving ? 'Kaydediliyor…' : 'Onayla ve kaydet'}
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (

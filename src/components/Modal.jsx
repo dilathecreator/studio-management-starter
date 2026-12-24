@@ -1,5 +1,9 @@
 // Cam görünümlü açılır pencere. Esc tuşu veya dışarı tıklama kapatır.
+// Pencere createPortal ile doğrudan <body> içine çizilir. Neden? Cam kartlardaki backdrop-filter,
+// içindeki position: fixed öğeleri ekrana değil karta göre konumlandırır; kartın içinden açılan pencere
+// karta sıkışıp kesilirdi. Portal sayesinde pencere hangi kartta açılırsa açılsın ekranın ortasında durur.
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import Icon from './Icon.jsx';
 
 export default function Modal({ title, onClose, children }) {
@@ -22,7 +26,7 @@ export default function Modal({ title, onClose, children }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  return (
+  return createPortal(
     <div className="modal-scrim" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <section ref={panel} className="modal glass" role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <header className="modal-head">
@@ -33,6 +37,7 @@ export default function Modal({ title, onClose, children }) {
         </header>
         {children}
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

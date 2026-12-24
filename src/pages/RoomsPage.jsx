@@ -16,13 +16,17 @@ import EditDialog from '../components/EditDialog.jsx';
 import { nameRule } from '../utils/rules.js';
 import { bySchedule, shortDate, studioDate } from '../utils/date.js';
 import { nextSession, thisWeek } from '../utils/stats.js';
+import { href } from '../utils/route.js';
+import useFocusCard from '../hooks/useFocusCard.js';
 
-export default function RoomsPage() {
+// param: adresteki salon numarası (#rooms/1) → o salonun kartı vurgulanır.
+export default function RoomsPage({ param }) {
   const now = useNow();
   const notify = useToast();
   const rooms = useResource(getRooms);
   const sessions = useResource(getSessions);
   const devices = useResource(getDevices);
+  useFocusCard(param, Boolean(rooms.data && sessions.data && devices.data));
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -72,7 +76,7 @@ export default function RoomsPage() {
                         const roomDevices = deviceList.filter((device) => device.roomId === room.id);
                         const lessonCount = all.filter((session) => session.roomId === room.id).length;
                         return (
-                          <article key={room.id} className="tile calm room-card">
+                          <article key={room.id} className={`tile calm room-card${String(room.id) === param ? ' focus' : ''}`}>
                             <div className="member-head">
                               <span className="stat-icon"><Icon name="rooms" size={22} /></span>
                               <div>
@@ -90,7 +94,11 @@ export default function RoomsPage() {
                                 ? <p className="muted small">Bugün ders yok.</p>
                                 : <ul className="mini-list">{todays.map((session) => <li key={session.id}><span className="time-pill">{session.time}</span>{session.lesson} · {session.trainer}</li>)}</ul>}
                             </div>
-                            <p className="muted small">{next ? `Sıradaki: ${shortDate(next.date)} ${next.time} · ${next.lesson}` : 'Planlanmış ders yok.'}</p>
+                            <p className="muted small">
+                              {next
+                                ? <>Sıradaki: <a className="text-link" href={href('calendar', next.date)}>{shortDate(next.date)} {next.time}</a> · {next.lesson}</>
+                                : 'Planlanmış ders yok.'}
+                            </p>
                             <DeviceList room={room} rooms={list} devices={roomDevices} onChanged={devices.reload} />
                             <div className="card-actions">
                               <button type="button" className="pill-button small" onClick={() => setEditing(room)}>

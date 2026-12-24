@@ -1,4 +1,5 @@
-// Seçili üyenin detay paneli: ad ve aylık aidat (Düzenle), kayıtlı dersler ve bu ayın ödeme durumu.
+// Seçili üyenin detay paneli: ad ve aylık aidat (Düzenle), kayıtlı dersler, bu ayın ödeme durumu,
+// aidat geçmişi (ekle/düzenle/sil) ve kayıtlı olduğu oturumlar.
 // Her değişiklikten önce "onaylıyor musunuz?" penceresi çıkar.
 import { useCallback, useState } from 'react';
 import useResource from '../hooks/useResource.js';
@@ -7,6 +8,8 @@ import { Load } from './Feedback.jsx';
 import Icon from './Icon.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import EditDialog from './EditDialog.jsx';
+import DuesHistory from './DuesHistory.jsx';
+import MemberSessions from './MemberSessions.jsx';
 import {
   deleteMember, getMemberDetail, updateMember, updateMemberDue, updateMemberLessons, updateMemberMonthlyFee,
 } from '../services/member.service.js';
@@ -86,6 +89,9 @@ function DetailBody({ member, detail, lessonTypes, period, onChanged }) {
           {detail.due.isPaid ? 'Ödenmedi yap' : 'Ödendi işaretle'}
         </button>
       </div>
+
+      <DuesHistory member={member} monthlyFee={detail.monthlyFee} onChanged={onChanged} />
+      <MemberSessions memberId={member.id} />
 
       {dialog === 'edit' && (
         <EditDialog title="Üyeyi düzenle" initial={{ name: member.name, monthlyFee: detail.monthlyFee }} onSave={saveProfile} onClose={() => setDialog(null)}

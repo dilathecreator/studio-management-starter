@@ -4,7 +4,7 @@ import useResource from '../hooks/useResource.js';
 import useNow from '../hooks/useNow.js';
 import { getDashboardSummary } from '../services/dashboard.service.js';
 import { getSessions, getTodaySessions } from '../services/session.service.js';
-import { getMembersWithDues } from '../services/member.service.js';
+import { getFinanceReport } from '../services/report.service.js';
 import { Load } from '../components/Feedback.jsx';
 import Icon from '../components/Icon.jsx';
 import StatCard from '../components/StatCard.jsx';
@@ -15,14 +15,14 @@ import SessionForm from '../components/SessionForm.jsx';
 import { studioDate } from '../utils/date.js';
 
 // Bileşen dışında tanımlanır ki her çizimde yeni fonksiyon oluşup isteği tekrarlatmasın.
-const loadDues = (options) => getMembersWithDues(studioDate().slice(0, 7), options);
+const loadReport = (options) => getFinanceReport(studioDate().slice(0, 7), null, options);
 
 export default function HomePage() {
   const now = useNow();
   const summary = useResource(getDashboardSummary);
   const today = useResource(getTodaySessions);
   const sessions = useResource(getSessions);
-  const dues = useResource(loadDues);
+  const report = useResource(loadReport);
   const [room, setRoom] = useState('');
   const [creating, setCreating] = useState(false);
 
@@ -99,8 +99,8 @@ export default function HomePage() {
             <h2 id="dues-title">Aidat durumu</h2>
           </div>
         </div>
-        <Load resource={dues} lines={4}>
-          {(data) => <DuesCard members={data} />}
+        <Load resource={report} lines={4}>
+          {(data) => <DuesCard report={data} />}
         </Load>
       </section>
 

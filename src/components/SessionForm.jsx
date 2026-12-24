@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import Modal from './Modal.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
+import SessionMembers from './SessionMembers.jsx';
 import { Load } from './Feedback.jsx';
 import Icon from './Icon.jsx';
 import useResource from '../hooks/useResource.js';
@@ -111,6 +112,7 @@ function Fields({ lookups, session, defaultDate, sessions, onClose, onSaved }) {
   }
 
   return (
+    <>
     <form className="form" onSubmit={submit} noValidate>
       <div className="form-row">
         <label>Tarih<input type="date" name="date" value={form.date} onChange={change} required /></label>
@@ -152,6 +154,9 @@ function Fields({ lookups, session, defaultDate, sessions, onClose, onSaved }) {
         />
       )}
     </form>
+    {/* Var olan bir oturum düzenleniyorsa katılımcıları (üye–oturum kayıtları) da gösterilir. */}
+    {session && <SessionMembers session={session} />}
+    </>
   );
 }
 

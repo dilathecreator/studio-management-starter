@@ -1015,3 +1015,84 @@ button.list-row:hover {
 .person-card > .card-actions,
 .room-card > .card-actions,
 .lesson-card > .card-actions { justify-self: start; }
+
+/* ---------- Sayfalar arası bağlantılar ve adresten seçilen kart ---------- */
+.text-link {
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  text-underline-offset: 3px;
+}
+
+.text-link:hover { text-decoration-color: currentColor; }
+
+/* #trainers/2 gibi bir adresle açılan kart: temanın rengiyle çerçevelenir. */
+.tile.focus {
+  border-color: var(--accent);
+  box-shadow: inset 0 1px 0 var(--shine), 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent), 0 18px 50px rgba(0, 0, 0, 0.16);
+}
+
+/* ---------- Aidat geçmişi ve oturum katılımcıları ---------- */
+.dues-history { width: 100%; }
+.dues-history .list { width: 100%; max-height: 260px; }
+.list.compact .list-row { padding: 8px 10px; }
+
+.due-form {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr auto;
+  gap: 8px;
+  align-items: end;
+  width: 100%;
+}
+
+.due-form input,
+.due-form select { padding: 9px 10px; }
+
+.session-members {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--edge);
+}
+
+.chips { margin: 0; padding: 0; list-style: none; }
+
+.member-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px 5px 12px;
+}
+
+.chip-remove {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+
+.chip-remove:hover { background: var(--bad); color: #fff; }
+
+.week-kpi { position: relative; }
+
+.week-switch {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  gap: 4px;
+}
+
+.alert-note .grow { flex: 1; }
+.alert-note .pill-button { flex: none; }
+
+@media (max-width: 760px) {
+  .due-form { grid-template-columns: 1fr 1fr; }
+}

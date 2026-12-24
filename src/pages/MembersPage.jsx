@@ -9,18 +9,22 @@ import Icon from '../components/Icon.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import MemberDetail from '../components/MemberDetail.jsx';
 import { studioDate } from '../utils/date.js';
+import { go } from '../utils/route.js';
 
 const period = studioDate().slice(0, 7);
 const loadMembers = (options) => getMembersWithDues(period, options);
 
-export default function MembersPage() {
+// param: adresteki üye numarası (#members/5 → "5"). Seçili üye state'te değil adreste tutulur;
+// böylece başka bir sayfadan (Finans, oturum katılımcıları) bu üyeye doğrudan bağlantı verilebilir.
+export default function MembersPage({ param }) {
   const notify = useToast();
   const members = useResource(loadMembers);
   const lessonTypes = useResource(getLessonTypes);
   const [query, setQuery] = useState('');
   const [newName, setNewName] = useState('');
   const [adding, setAdding] = useState(false);
-  const [selectedId, setSelectedId] = useState(null);
+  const selectedId = Number(param) || null;
+  const setSelectedId = (id) => go('members', id);
 
   async function addMember(event) {
     event.preventDefault();
@@ -82,17 +86,19 @@ export default function MembersPage() {
         {(() => {
           const member = members.data?.find((item) => item.id === selectedId);
           if (!member || !lessonTypes.data) {
+            // Adreste olmayan bir üye numarası varsa (ör. silinmiş) bunu açıkça söyle.
+            const missing = selectedId && members.data && lessonTypes.data;
             return (
               <section className="tile empty-panel">
                 <Icon name="members" size={30} />
-                <p className="muted">Ayrıntıları görmek için listeden bir üye seçin.</p>
+                <p className="muted">{missing ? `${selectedId} numaralı üye bulunamadı.` : 'Ayrıntıları görmek için listeden bir üye seçin.'}</p>
               </section>
             );
           }
           return (
             <MemberDetail key={member.id} member={member} lessonTypes={lessonTypes.data} period={period}
               onChanged={members.reload}
-              onDeleted={() => { setSelectedId(null); members.reload(); }} />
+              onDeleted={() => { go('members'); members.reload(); }} />
           );
         })()}
       </div>

@@ -15,13 +15,17 @@ import EditDialog from '../components/EditDialog.jsx';
 import { nameRule } from '../utils/rules.js';
 import { shortDate } from '../utils/date.js';
 import { nextSession, thisWeek } from '../utils/stats.js';
+import { href } from '../utils/route.js';
+import useFocusCard from '../hooks/useFocusCard.js';
 
-export default function LessonsPage() {
+// param: adresteki ders numarası (#lessons/3) → o dersin kartı vurgulanır.
+export default function LessonsPage({ param }) {
   const now = useNow();
   const notify = useToast();
   const lessonTypes = useResource(getLessonTypes);
   const sessions = useResource(getSessions);
   const enrollments = useResource(getEnrollmentCounts);
+  useFocusCard(param, Boolean(lessonTypes.data && sessions.data));
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -74,11 +78,12 @@ export default function LessonsPage() {
                   {list.map((lesson) => {
                     const lessonSessions = all.filter((session) => session.lessonTypeId === lesson.id);
                     const weekCount = week.filter((session) => session.lessonTypeId === lesson.id).length;
-                    const trainers = [...new Set(lessonSessions.map((session) => session.trainer))];
+                    // Bu dersi veren eğitmenler (her biri bir kez): kendi sayfalarına bağlantı olarak gösterilir.
+                    const trainers = [...new Map(lessonSessions.map((session) => [session.trainerId, session.trainer]))];
                     const next = nextSession(all, now, (session) => session.lessonTypeId === lesson.id);
                     const memberCount = counts[lesson.id] || 0;
                     return (
-                      <article key={lesson.id} className="tile calm lesson-card">
+                      <article key={lesson.id} className={`tile calm lesson-card${String(lesson.id) === param ? ' focus' : ''}`}>
                         <div className="member-head">
                           <span className="stat-icon"><Icon name="lesson" size={22} /></span>
                           <div>
@@ -92,10 +97,14 @@ export default function LessonsPage() {
                           <div><dt>Toplam oturum</dt><dd>{lessonSessions.length}</dd></div>
                         </dl>
                         <p className="muted small">
-                          {trainers.length ? `Eğitmen: ${trainers.join(', ')}` : 'Henüz eğitmen atanmadı.'}
+                          {trainers.length ? <>Eğitmen: {trainers.map(([id, name], index) => (
+                            <span key={id}>{index > 0 && ', '}<a className="text-link" href={href('trainers', id)}>{name}</a></span>
+                          ))}</> : 'Henüz eğitmen atanmadı.'}
                         </p>
                         <p className="muted small">
-                          {next ? `Sıradaki: ${shortDate(next.date)} ${next.time} · ${next.room}` : 'Planlanmış oturum yok.'}
+                          {next
+                            ? <>Sıradaki: <a className="text-link" href={href('calendar', next.date)}>{shortDate(next.date)} {next.time}</a> · <a className="text-link" href={href('rooms', next.roomId)}>{next.room}</a></>
+                            : 'Planlanmış oturum yok.'}
                         </p>
                         <div className="card-actions">
                           <button type="button" className="pill-button small" onClick={() => setEditing(lesson)}>

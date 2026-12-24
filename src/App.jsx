@@ -1,5 +1,6 @@
 // Önce giriş yapılmış mı diye bakar: yapılmadıysa giriş ekranını, yapıldıysa paneli gösterir.
-// Panelde adresteki # işaretinden sonraki kısma göre sayfa seçilir (#members gibi).
+// Panelde adresteki # işaretinden sonraki kısma göre sayfa seçilir: #members → Üyeler sayfası.
+// Adreste parametre de olabilir: #members/5 → Üyeler sayfası, param = "5" (5 numaralı üye seçili açılır).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import DashboardLayout from './layouts/DashboardLayout.jsx';
 import SettingsProvider from './components/SettingsProvider.jsx';
@@ -16,6 +17,7 @@ import FinancePage from './pages/FinancePage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
 import { AuthContext } from './context/auth.js';
 import { allPages } from './data/navigation.js';
+import { parseHash } from './utils/route.js';
 
 const pages = {
   home: HomePage,
@@ -30,26 +32,29 @@ const pages = {
 };
 
 // Bilinmeyen bir adres yazılırsa Genel Bakış açılır.
-const currentPage = () => {
-  const id = window.location.hash.slice(1);
-  return pages[id] ? id : 'home';
+const currentRoute = () => {
+  const { page, param } = parseHash();
+  return pages[page] ? { page, param } : { page: 'home', param: '' };
 };
 
 // Giriş bilgisi sessionStorage'da tutulur: tarayıcı sekmesi kapanınca yeniden giriş istenir.
 const SESSION_KEY = 'aura-user';
 
 export default function App() {
-  const [page, setPage] = useState(currentPage);
+  const [route, setRoute] = useState(currentRoute);
+  const { page, param } = route;
   const [user, setUser] = useState(() => sessionStorage.getItem(SESSION_KEY));
 
   useEffect(() => {
-    const onHashChange = () => {
-      setPage(currentPage());
-      window.scrollTo({ top: 0 });
-    };
+    const onHashChange = () => setRoute(currentRoute());
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
+
+  // Sadece sayfa değişince yukarı kaydır; aynı sayfada parametre değişince (ör. başka üye seçmek) yerinde kal.
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [page]);
 
   useEffect(() => {
     const item = allPages.find((entry) => entry.id === page);
@@ -75,7 +80,7 @@ export default function App() {
         <AuthContext.Provider value={auth}>
           {user ? (
             <DashboardLayout page={page}>
-              <Page key={page} />
+              <Page key={page} param={param} />
             </DashboardLayout>
           ) : (
             <LoginPage onLogin={login} />

@@ -1,0 +1,109 @@
+// Dersler: ders türlerini (Meditasyon, Mat Yoga…) ekleme ve silme; her dersin üye sayısı, bu haftaki oturumları ve eğitmenleri.
+import { useState } from 'react';
+import useResource from '../hooks/useResource.js';
+import useNow from '../hooks/useNow.js';
+import { useToast } from '../context/toast.js';
+import { createLessonType, deleteLessonType, getLessonTypes } from '../services/lookup.service.js';
+import { getSessions } from '../services/session.service.js';
+import { getEnrollmentCounts } from '../services/member.service.js';
+import { Load } from '../components/Feedback.jsx';
+import PageHeader from '../components/PageHeader.jsx';
+import Icon from '../components/Icon.jsx';
+import NameForm from '../components/NameForm.jsx';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import { shortDate } from '../utils/date.js';
+import { nextSession, thisWeek } from '../utils/stats.js';
+
+export default function LessonsPage() {
+  const now = useNow();
+  const notify = useToast();
+  const lessonTypes = useResource(getLessonTypes);
+  const sessions = useResource(getSessions);
+  const enrollments = useResource(getEnrollmentCounts);
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState(null);
+
+  async function add(name) {
+    await createLessonType(name);
+    notify(`${name} dersi eklendi.`);
+    lessonTypes.reload();
+  }
+
+  async function remove() {
+    await deleteLessonType(removing.lesson.id);
+    notify(`${removing.lesson.name} dersi silindi.`);
+    lessonTypes.reload();
+    enrollments.reload();
+  }
+
+  // Silme penceresinin mesajı: oturumu varsa silinemeyeceğini, üyesi varsa kayıtların da silineceğini söyler.
+  function removeMessage({ lesson, sessionCount, memberCount }) {
+    if (sessionCount > 0) return `${lesson.name} dersinin programda ${sessionCount} oturumu var. Silmeden önce bu oturumları silin veya başka derse çevirin.`;
+    if (memberCount > 0) return `${lesson.name} silinsin mi? ${memberCount} üyenin bu derse kaydı da silinir. Bu işlem geri alınamaz.`;
+    return `${lesson.name} silinsin mi? Bu işlem geri alınamaz.`;
+  }
+
+  return (
+    <div className="page">
+      <PageHeader eyebrow="Program" title="Dersler" description="Stüdyoda verilen dersleri ekleyin; üye ve oturum bilgilerini görün.">
+        <button type="button" className="pill-button primary" onClick={() => setAdding(true)}>
+          <Icon name="plus" size={18} /> Yeni ders
+        </button>
+      </PageHeader>
+
+      <Load resource={lessonTypes} lines={4}>
+        {(list) => (
+          <Load resource={sessions} lines={4}>
+            {(all) => {
+              const week = thisWeek(all, now);
+              const counts = enrollments.data || {};
+              if (list.length === 0) return <p className="muted">Henüz ders yok. “Yeni ders” ile ekleyin.</p>;
+              return (
+                <div className="card-grid">
+                  {list.map((lesson) => {
+                    const lessonSessions = all.filter((session) => session.lessonTypeId === lesson.id);
+                    const weekCount = week.filter((session) => session.lessonTypeId === lesson.id).length;
+                    const trainers = [...new Set(lessonSessions.map((session) => session.trainer))];
+                    const next = nextSession(all, now, (session) => session.lessonTypeId === lesson.id);
+                    const memberCount = counts[lesson.id] || 0;
+                    return (
+                      <article key={lesson.id} className="tile calm lesson-card">
+                        <div className="member-head">
+                          <span className="stat-icon"><Icon name="lesson" size={22} /></span>
+                          <div>
+                            <span className="eyebrow">Ders</span>
+                            <h2>{lesson.name}</h2>
+                          </div>
+                        </div>
+                        <dl className="figures">
+                          <div><dt>Kayıtlı üye</dt><dd>{enrollments.data ? memberCount : '…'}</dd></div>
+                          <div><dt>Bu hafta</dt><dd>{weekCount} oturum</dd></div>
+                          <div><dt>Toplam oturum</dt><dd>{lessonSessions.length}</dd></div>
+                        </dl>
+                        <p className="muted small">
+                          {trainers.length ? `Eğitmen: ${trainers.join(', ')}` : 'Henüz eğitmen atanmadı.'}
+                        </p>
+                        <p className="muted small">
+                          {next ? `Sıradaki: ${shortDate(next.date)} ${next.time} · ${next.room}` : 'Planlanmış oturum yok.'}
+                        </p>
+                        <button type="button" className="pill-button danger small"
+                          onClick={() => setRemoving({ lesson, sessionCount: lessonSessions.length, memberCount })}>
+                          <Icon name="trash" size={16} /> Dersi sil
+                        </button>
+                      </article>
+                    );
+                  })}
+                </div>
+              );
+            }}
+          </Load>
+        )}
+      </Load>
+
+      {adding && <NameForm title="Yeni ders" nameLabel="Ders adı (ör. Meditasyon)" onSubmit={add} onClose={() => setAdding(false)} />}
+      {removing && (
+        <ConfirmDialog title="Dersi sil" message={removeMessage(removing)} onConfirm={remove} onClose={() => setRemoving(null)} />
+      )}
+    </div>
+  );
+}

@@ -1,10 +1,11 @@
-// Üst bar: selamlama, bugünün tarihi ve hızlı tema değiştirici.
+// Üst bar: selamlama, bugünün tarihi, hızlı tema değiştirici ve çıkış butonu.
 import Icon from './Icon.jsx';
 import useNow from '../hooks/useNow.js';
 import { longToday, studioMinutes } from '../utils/date.js';
 import { studio } from '../data/studioData.js';
 import { themes } from '../data/themes.js';
 import { useSettings } from '../context/settings.js';
+import { useAuth } from '../context/auth.js';
 
 function greeting(minutes) {
   if (minutes < 5 * 60) return 'İyi geceler';
@@ -16,6 +17,7 @@ function greeting(minutes) {
 export default function Topbar() {
   const now = useNow();
   const { theme, setTheme } = useSettings();
+  const { logout } = useAuth();
 
   return (
     <header className="topbar glass">
@@ -37,6 +39,9 @@ export default function Topbar() {
           </select>
         </label>
         <a className="icon-button" href="#settings" aria-label="Ayarlar"><Icon name="settings" /></a>
+        <button type="button" className="icon-button" aria-label="Çıkış yap" title="Çıkış yap" onClick={logout}>
+          <Icon name="logout" />
+        </button>
       </div>
     </header>
   );

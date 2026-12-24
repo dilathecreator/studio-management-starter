@@ -875,3 +875,90 @@ button.list-row:hover {
   .entry-form { grid-template-columns: 1fr 1fr; }
   .entry-form .wide { grid-column: 1 / -1; }
 }
+
+/* ---------- Dersler ---------- */
+.lesson-card {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+
+.lesson-card .member-head { margin-bottom: 0; }
+.lesson-card > .pill-button.danger { justify-self: start; }
+
+/* ---------- Ayarlar: üç arka plan seçici ---------- */
+.bg-pickers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 18px;
+}
+
+/* ---------- Giriş ekranı ---------- */
+.login {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px;
+}
+
+.login-card {
+  width: min(420px, 100%);
+  padding: 40px 36px 34px;
+  text-align: center;
+  animation: rise 0.6s var(--spring);
+}
+
+/* Giriş kartı büyük olduğu için üzerine gelince büyümez, sadece ışık takip eder. */
+.login-card:hover,
+.login-card:focus-within {
+  transform: none;
+}
+
+.login-mark {
+  display: grid;
+  place-items: center;
+  width: 108px;
+  height: 108px;
+  margin: 0 auto 20px;
+  border-radius: 50%;
+  background: rgba(var(--glass), 0.55);
+  border: 1px solid var(--edge);
+  box-shadow: inset 0 1px 0 var(--shine), 0 12px 30px rgba(0, 0, 0, 0.14);
+  color: var(--accent);
+}
+
+.login-card h1 {
+  font-size: 2rem;
+  font-weight: 300;
+  letter-spacing: -0.03em;
+}
+
+.login-card > p { margin: 6px 0 26px; }
+.login-card .form { text-align: left; }
+
+.password-field {
+  position: relative;
+  display: block;
+}
+
+.password-field input { padding-right: 76px; }
+
+.link-button {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.pill-button.wide {
+  width: 100%;
+  margin-top: 6px;
+  padding: 13px 20px;
+}

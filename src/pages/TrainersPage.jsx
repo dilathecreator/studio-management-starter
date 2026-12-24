@@ -13,13 +13,17 @@ import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import EditDialog from '../components/EditDialog.jsx';
 import { moneyRule, nameRule } from '../utils/rules.js';
 import { money, shortDate } from '../utils/date.js';
+import { href } from '../utils/route.js';
+import useFocusCard from '../hooks/useFocusCard.js';
 import { nextSession, thisWeek } from '../utils/stats.js';
 
-export default function TrainersPage() {
+// param: adresteki eğitmen numarası (#trainers/2) → o eğitmenin kartı vurgulanır.
+export default function TrainersPage({ param }) {
   const now = useNow();
   const notify = useToast();
   const trainers = useResource(getTrainersWithFees);
   const sessions = useResource(getSessions);
+  useFocusCard(param, Boolean(trainers.data));
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState(null); // silinmek üzere seçilen eğitmen
   const [editing, setEditing] = useState(null);   // düzenlenen eğitmen
@@ -63,7 +67,7 @@ export default function TrainersPage() {
               {list.map((trainer, index) => {
                 const next = sessions.data && nextSession(sessions.data, now, (session) => session.trainerId === trainer.id);
                 return (
-                  <article key={trainer.id} className="tile person-card">
+                  <article key={trainer.id} className={`tile person-card${String(trainer.id) === param ? ' focus' : ''}`}>
                     <div className="member-head">
                       <span className="avatar large" aria-hidden="true">{trainer.name.slice(0, 1)}</span>
                       <div>
@@ -76,7 +80,9 @@ export default function TrainersPage() {
                       <div className="meter-track"><span style={{ width: `${(loads[index] / maxLoad) * 100}%` }} /></div>
                     </div>
                     <p className="muted small">
-                      {next ? `Sıradaki: ${shortDate(next.date)} ${next.time} · ${next.lesson}` : 'Planlanmış dersi yok.'}
+                      {next
+                        ? <>Sıradaki: <a className="text-link" href={href('calendar', next.date)}>{shortDate(next.date)} {next.time}</a> · {next.lesson}</>
+                        : 'Planlanmış dersi yok.'}
                     </p>
                     <dl className="figures">
                       <div><dt>Saatlik ücret</dt><dd>{money(trainer.hourlyFee)}</dd></div>

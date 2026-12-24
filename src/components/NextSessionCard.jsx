@@ -1,6 +1,7 @@
 // "Sıradaki ders" kartı: başlama zamanı henüz gelmemiş ilk oturumu bulur ve geri sayım gösterir.
 import Icon from './Icon.jsx';
 import { daysBetween, minutesUntil, studioDate } from '../utils/date.js';
+import { href } from '../utils/route.js';
 
 function countdown(minutes) {
   if (minutes >= 1440) return `${Math.floor(minutes / 1440)} gün`;
@@ -40,7 +41,11 @@ export default function NextSessionCard({ sessions, now }) {
       <span className="chip">{dayLabel(daysBetween(studioDate(now), session.date))}</span>
       <div className="next-meta">
         <span className="next-lesson">{session.lesson}</span>
-        <span>{session.room} · {session.trainer}</span>
+        <span>
+          <a className="text-link" href={href('rooms', session.roomId)}>{session.room}</a> ·{' '}
+          <a className="text-link" href={href('trainers', session.trainerId)}>{session.trainer}</a> ·{' '}
+          <a className="text-link" href={href('calendar', session.date)}>Takvimde gör</a>
+        </span>
       </div>
     </div>
   );

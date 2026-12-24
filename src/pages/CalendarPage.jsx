@@ -10,13 +10,20 @@ import PageHeader from '../components/PageHeader.jsx';
 import SessionForm from '../components/SessionForm.jsx';
 import SessionItem from '../components/SessionItem.jsx';
 import { addDays, bySchedule, dayName, dayNumber, minutesUntil, shortDate, startOfWeek, studioDate } from '../utils/date.js';
+import { go } from '../utils/route.js';
 
-export default function CalendarPage() {
+const isDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value);
+
+// param: adresteki gün (#calendar/2026-12-24). O günün haftası açılır ve gün vurgulanır.
+// Hafta değiştirmek de adresi değiştirir; böylece hangi haftaya bakıldığı adres çubuğunda görünür.
+export default function CalendarPage({ param }) {
   const now = useNow();
   const today = studioDate(now);
   const sessions = useResource(getSessions);
   const rooms = useResource(getRooms);
-  const [weekStart, setWeekStart] = useState(() => startOfWeek(studioDate()));
+  const focusDay = isDate(param) ? param : '';
+  const weekStart = startOfWeek(focusDay || today);
+  const setWeekStart = (day) => go('calendar', day);
   const [roomId, setRoomId] = useState(0);
   const [editing, setEditing] = useState(null); // null: kapalı, {}: yeni, {id..}: düzenleme
 
@@ -29,7 +36,7 @@ export default function CalendarPage() {
           <button type="button" className="icon-button" aria-label="Önceki hafta" onClick={() => setWeekStart(addDays(weekStart, -7))}>
             <Icon name="left" size={18} />
           </button>
-          <button type="button" className="pill-button small" onClick={() => setWeekStart(startOfWeek(today))}>Bu hafta</button>
+          <button type="button" className="pill-button small" onClick={() => go('calendar')}>Bu hafta</button>
           <button type="button" className="icon-button" aria-label="Sonraki hafta" onClick={() => setWeekStart(addDays(weekStart, 7))}>
             <Icon name="right" size={18} />
           </button>
@@ -55,7 +62,7 @@ export default function CalendarPage() {
                 .filter((session) => session.date === day && (!roomId || session.roomId === roomId))
                 .sort(bySchedule);
               return (
-                <section key={day} className={`tile day${day === today ? ' today' : ''}`} aria-label={shortDate(day)}>
+                <section key={day} className={`tile day${day === today ? ' today' : ''}${day === focusDay ? ' focus' : ''}`} aria-label={shortDate(day)}>
                   <header className="day-head">
                     <span>{dayName(day)}</span>
                     <strong>{dayNumber(day)}</strong>

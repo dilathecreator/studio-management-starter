@@ -27,12 +27,22 @@ export async function getEnrollmentCounts(options) {
   return counts;
 }
 
-// Bir dönemin bütün üyeleri için aidat kaydını getirir: [{ id, name, due }]
+// Bir dönemin bütün üyeleri için aidat durumu: [{ id, name, due }]
+// API tek istekte döndürür (eskiden her üye için ayrı istek atılıyordu: 12 üye = 13 istek).
+// Fonksiyonun adı ve döndürdüğü yapı aynı kaldı; bu yüzden onu kullanan sayfalar değişmedi.
 export async function getMembersWithDues(period, options) {
-  const members = await getMembers(options);
-  const dues = await Promise.all(members.map((member) => getMemberDue(member.id, period, options)));
-  return members.map((member, index) => ({ ...member, due: dues[index] }));
+  const rows = await request(`/api/members/getDues?period=${period}`, options);
+  return rows.map((row) => ({
+    id: row.memberId,
+    name: row.name,
+    due: { amount: row.amount, isPaid: row.isPaid, isRecorded: row.isRecorded, paidAt: row.paidAt },
+  }));
 }
+
+// Aidat geçmişi, hatalı kaydı silme ve bir ay için eksik aidatları toplu oluşturma.
+export const getMemberDues = (id, options) => request(`/api/members/getMemberDues/${id}`, options);
+export const deleteMemberDue = (id, period) => request(`/api/members/deleteMemberDue/${id}/${period}`, { method: 'DELETE' });
+export const createMonthlyDues = (period) => request(`/api/members/createMonthlyDues?period=${period}`, { method: 'POST' });
 
 // Seçili üyenin detay paneli için üç bilgiyi birlikte getirir.
 export async function getMemberDetail(id, period, options) {
@@ -42,15 +52,4 @@ export async function getMemberDetail(id, period, options) {
     getMemberDue(id, period, options),
   ]);
   return { lessonIds: lessons.lessons.map((lesson) => lesson.id), monthlyFee: fee.monthlyFee, due };
-}
-
-// Aidat listesinden toplamları hesaplar: kaç kişi ödedi, ne kadar tahsil edildi, ne kadar bekleniyor.
-export function summarizeDues(members) {
-  const paid = members.filter((member) => member.due.isPaid);
-  return {
-    total: members.length,
-    paidCount: paid.length,
-    collected: paid.reduce((sum, member) => sum + member.due.amount, 0),
-    expected: members.reduce((sum, member) => sum + member.due.amount, 0),
-  };
 }

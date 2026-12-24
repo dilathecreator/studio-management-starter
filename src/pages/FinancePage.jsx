@@ -1,58 +1,59 @@
-// Finans: seçilen ayın gelirleri (aidat + diğer), giderleri (eğitmen ücreti + diğer) ve üyelerin ödeme durumu.
+// Finans: seçilen ayın raporu ve aidat tahsilatı.
+// Bütün toplamlar API'deki rapordan gelir (GET /api/reports/getFinanceReport); panel hesap yapmaz, sadece gösterir.
 import { useCallback, useState } from 'react';
 import useResource from '../hooks/useResource.js';
 import { useToast } from '../context/toast.js';
-import { getMembersWithDues, summarizeDues, updateMemberDue } from '../services/member.service.js';
-import { getTrainersWithFees } from '../services/trainer.service.js';
-import { getSessions } from '../services/session.service.js';
+import { createMonthlyDues, getMembersWithDues, updateMemberDue } from '../services/member.service.js';
+import { getFinanceReport } from '../services/report.service.js';
 import { getFinanceEntries } from '../services/finance.service.js';
 import { ErrorNote, Skeleton } from '../components/Feedback.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import Icon from '../components/Icon.jsx';
 import FinanceEntries from '../components/FinanceEntries.jsx';
 import ConfirmDialog from '../components/ConfirmDialog.jsx';
-import { addDays, money, monthTitle, studioDate } from '../utils/date.js';
-import { inMonth } from '../utils/stats.js';
+import { addDays, money, monthTitle, shortDate, startOfWeek, studioDate } from '../utils/date.js';
+import { href } from '../utils/route.js';
 
 // "2026-12" ayına ay ekler/çıkarır.
 const shiftMonth = (period, step) => addDays(`${period}-15`, step * 30).slice(0, 7);
 
-// Eğitmen gideri: o aydaki her oturum için eğitmenin saatlik ücreti (her oturum 1 saat kabul edilir).
-function trainerCosts(trainers, sessions, period) {
-  const monthSessions = inMonth(sessions, period);
-  return trainers
-    .map((trainer) => {
-      const count = monthSessions.filter((session) => session.trainerId === trainer.id).length;
-      return { ...trainer, count, total: count * trainer.hourlyFee };
-    })
-    .sort((a, b) => b.total - a.total);
-}
-
-const sum = (list) => list.reduce((total, entry) => total + entry.amount, 0);
-
 export default function FinancePage() {
   const notify = useToast();
   const [period, setPeriod] = useState(() => studioDate().slice(0, 7));
-  const [paying, setPaying] = useState(null); // ödeme durumu değiştirilecek üye (onay penceresi için)
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(studioDate()));
+  const [paying, setPaying] = useState(null);       // ödeme durumu değiştirilecek üye
+  const [creating, setCreating] = useState(false);  // toplu aidat oluşturma onayı
 
-  // Dört kaynak: aidatlar, eğitmenler, oturumlar ve diğer gelir-gider kayıtları.
+  // Üç kaynak: rapor (toplamlar), aidat listesi (dönemin bütün üyeleri, tek istek) ve diğer gelir-gider kayıtları.
+  const loadReport = useCallback((options) => getFinanceReport(period, weekStart, options), [period, weekStart]);
   const loadDues = useCallback((options) => getMembersWithDues(period, options), [period]);
   const loadEntries = useCallback((options) => getFinanceEntries(period, options), [period]);
+  const report = useResource(loadReport);
   const dues = useResource(loadDues);
-  const trainers = useResource(getTrainersWithFees);
-  const sessions = useResource(getSessions);
   const entries = useResource(loadEntries);
+
+  const refresh = () => {
+    report.reload();
+    dues.reload();
+  };
 
   async function togglePaid() {
     const member = paying;
     await updateMemberDue(member.id, period, member.due.amount, !member.due.isPaid);
     notify(`${member.name}: ${member.due.isPaid ? 'ödeme geri alındı' : 'ödeme alındı'}.`);
-    dues.reload();
+    refresh();
   }
 
-  const resources = [dues, trainers, sessions, entries];
+  async function createDues() {
+    const result = await createMonthlyDues(period);
+    notify(result.created ? `${result.created} üye için ${monthTitle(period)} aidatı oluşturuldu.` : 'Eksik aidat kaydı yoktu.');
+    refresh();
+  }
+
+  const resources = [report, dues, entries];
   const failed = resources.find((resource) => resource.error);
   const ready = resources.every((resource) => resource.data);
+  const missingCount = dues.data?.filter((member) => !member.due.isRecorded).length ?? 0;
 
   return (
     <div className="page">
@@ -67,48 +68,46 @@ export default function FinancePage() {
       {failed && <ErrorNote error={failed.error} onRetry={() => resources.forEach((resource) => resource.reload())} />}
       {!failed && !ready && <Skeleton lines={5} />}
       {!failed && ready && (() => {
-        const members = dues.data;
-        const income = summarizeDues(members);
-        const costs = trainerCosts(trainers.data, sessions.data, period);
-        const maxCost = Math.max(1, ...costs.map((item) => item.total));
-        const trainerTotal = costs.reduce((total, item) => total + item.total, 0);
-        const otherIncome = sum(entries.data.filter((entry) => entry.kind === 'income'));
-        const otherExpense = sum(entries.data.filter((entry) => entry.kind === 'expense'));
-        const totalIncome = income.collected + otherIncome;
-        const totalExpense = trainerTotal + otherExpense;
-        const net = totalIncome - totalExpense;
-
+        const r = report.data;
+        const maxCost = Math.max(1, ...r.trainerCosts.map((item) => item.total));
         return (
           <div className="finance-grid">
             <div className="kpis">
               <article className="tile kpi">
-                <span className="label">Toplam gelir</span><strong>{money(totalIncome)}</strong>
-                <small>Aidat {money(income.collected)} · Diğer {money(otherIncome)}</small>
+                <span className="label">Aylık tahsilat</span><strong className="positive">{money(r.monthCollected)}</strong>
+                <small>{r.monthPaidCount} ödeme · {monthTitle(r.period)}</small>
               </article>
               <article className="tile kpi">
-                <span className="label">Bekleyen aidat</span><strong>{money(income.expected - income.collected)}</strong>
-                <small>{income.total - income.paidCount} üye ödemedi</small>
+                <span className="label">Bekleyen aidat</span><strong className="negative">{money(r.monthPending)}</strong>
+                <small>{r.monthPendingCount} kayıt ödenmedi</small>
+              </article>
+              <article className="tile kpi week-kpi">
+                <span className="label">Haftalık tahsilat</span><strong>{money(r.weekCollected)}</strong>
+                <small>{shortDate(r.weekStart)} – {shortDate(r.weekEnd)} · {r.weekPaymentCount} ödeme</small>
+                <span className="week-switch" role="group" aria-label="Hafta seçimi">
+                  <button type="button" className="icon-button tiny" aria-label="Önceki hafta" onClick={() => setWeekStart(addDays(weekStart, -7))}><Icon name="left" size={14} /></button>
+                  <button type="button" className="icon-button tiny" aria-label="Sonraki hafta" onClick={() => setWeekStart(addDays(weekStart, 7))}><Icon name="right" size={14} /></button>
+                </span>
               </article>
               <article className="tile kpi">
-                <span className="label">Toplam gider</span><strong>{money(totalExpense)}</strong>
-                <small>Eğitmen {money(trainerTotal)} · Diğer {money(otherExpense)}</small>
-              </article>
-              <article className="tile kpi">
-                <span className="label">Net</span><strong className={net < 0 ? 'negative' : 'positive'}>{money(net)}</strong>
-                <small>Gelir − gider</small>
+                <span className="label">Net</span><strong className={r.net < 0 ? 'negative' : 'positive'}>{money(r.net)}</strong>
+                <small>Gelir {money(r.totalIncome)} − Gider {money(r.totalExpense)}</small>
               </article>
             </div>
 
-            <FinanceEntries key={period} period={period} entries={entries.data} onChanged={entries.reload} />
+            <FinanceEntries key={period} period={period} entries={entries.data} onChanged={() => { entries.reload(); report.reload(); }} />
 
             <section className="tile" aria-labelledby="cost-title">
               <span className="eyebrow">Gider dağılımı</span>
               <h2 id="cost-title">Eğitmen ücretleri</h2>
-              <p className="muted small">Her oturum 1 saat sayılır: oturum sayısı × saatlik ücret.</p>
+              <p className="muted small">Her oturum 1 saat sayılır: oturum sayısı × saatlik ücret. Toplam: {money(r.trainerCost)}</p>
               <div className="bars">
-                {costs.map((item) => (
-                  <div key={item.id} className="meter">
-                    <div className="meter-head"><span>{item.name} · {item.count} oturum</span><strong>{money(item.total)}</strong></div>
+                {r.trainerCosts.map((item) => (
+                  <div key={item.trainerId} className="meter">
+                    <div className="meter-head">
+                      <span><a className="text-link" href={href('trainers', item.trainerId)}>{item.name}</a> · {item.sessionCount} oturum</span>
+                      <strong>{money(item.total)}</strong>
+                    </div>
                     <div className="meter-track"><span style={{ width: `${(item.total / maxCost) * 100}%` }} /></div>
                   </div>
                 ))}
@@ -116,13 +115,23 @@ export default function FinancePage() {
             </section>
 
             <section className="tile" aria-labelledby="dues-title">
-              <span className="eyebrow">{income.paidCount} / {income.total} üye ödedi</span>
+              <span className="eyebrow">{r.monthPaidCount} ödendi · {r.monthPendingCount} bekliyor</span>
               <h2 id="dues-title">Aidat tahsilatı</h2>
+              {missingCount > 0 && (
+                <div className="alert-note">
+                  <Icon name="alert" size={18} />
+                  <span className="grow">{missingCount} üyenin bu ay için aidat kaydı yok. Rapor yalnızca kayıtlı aidatları sayar.</span>
+                  <button type="button" className="pill-button small" onClick={() => setCreating(true)}>Aidatları oluştur</button>
+                </div>
+              )}
               <ul className="list">
-                {members.map((member) => (
+                {dues.data.map((member) => (
                   <li key={member.id} className="list-row static">
                     <span className="initial" aria-hidden="true">{member.name.slice(0, 1)}</span>
-                    <span className="list-name">{member.name}<small>{money(member.due.amount)}</small></span>
+                    <span className="list-name">
+                      <a className="text-link" href={href('members', member.id)}>{member.name}</a>
+                      <small>{money(member.due.amount)}{member.due.isRecorded ? '' : ' · kayıt yok'}{member.due.paidAt ? ` · ${shortDate(member.due.paidAt)}` : ''}</small>
+                    </span>
                     <button type="button" className={`status-button ${member.due.isPaid ? 'paid' : 'unpaid'}`}
                       onClick={() => setPaying(member)} aria-label={`${member.name}: ${member.due.isPaid ? 'ödendi, geri al' : 'bekleniyor, ödendi işaretle'}`}>
                       {member.due.isPaid ? 'Ödendi' : 'Bekleniyor'}
@@ -139,6 +148,11 @@ export default function FinancePage() {
         <ConfirmDialog title="Değişiklikleri onaylıyor musunuz?"
           message={`${paying.name} · ${monthTitle(period)} ödemesi (${money(paying.due.amount)}): ${paying.due.isPaid ? 'Ödendi → Bekleniyor' : 'Bekleniyor → Ödendi'}`}
           tone="primary" confirmLabel="Onayla ve kaydet" busyLabel="Kaydediliyor…" onConfirm={togglePaid} onClose={() => setPaying(null)} />
+      )}
+      {creating && (
+        <ConfirmDialog title="Aidatları oluştur"
+          message={`${missingCount} üye için ${monthTitle(period)} aidatı, kendi aylık aidat tutarıyla “bekliyor” durumunda oluşturulsun mu? Var olan kayıtlar değişmez.`}
+          tone="primary" confirmLabel="Oluştur" busyLabel="Oluşturuluyor…" onConfirm={createDues} onClose={() => setCreating(false)} />
       )}
     </div>
   );

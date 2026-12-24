@@ -1,19 +1,28 @@
-// Bu ayın aidat durumu: halka grafik, tahsil edilen tutar ve ödeme bekleyen üye sayısı.
+// Genel Bakış'taki aidat kartı: bu ayın raporu (API'de hesaplanır). Halka: kayıtlı aidatların yüzde kaçı ödendi.
 import Icon from './Icon.jsx';
 import { money } from '../utils/date.js';
-import { summarizeDues } from '../services/member.service.js';
+import { href } from '../utils/route.js';
 
 const RADIUS = 52;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-export default function DuesCard({ members }) {
-  const summary = summarizeDues(members);
-  const percent = summary.total ? Math.round((summary.paidCount / summary.total) * 100) : 0;
-  const waiting = summary.total - summary.paidCount;
+export default function DuesCard({ report }) {
+  const total = report.monthPaidCount + report.monthPendingCount;
+  const percent = total ? Math.round((report.monthPaidCount / total) * 100) : 0;
+
+  if (total === 0) {
+    return (
+      <div className="next-empty">
+        <Icon name="coin" size={26} />
+        <p>Bu ay için aidat kaydı yok.</p>
+        <a className="pill-button small" href={href('finance')}>Finans’ta oluştur</a>
+      </div>
+    );
+  }
 
   return (
     <div className="dues">
-      <div className="ring" role="img" aria-label={`Üyelerin yüzde ${percent} kadarı bu ay ödedi`}>
+      <div className="ring" role="img" aria-label={`Bu ayın aidatlarının yüzde ${percent} kadarı ödendi`}>
         <svg viewBox="0 0 120 120">
           <circle className="ring-track" cx="60" cy="60" r={RADIUS} />
           <circle className="ring-value" cx="60" cy="60" r={RADIUS}
@@ -26,15 +35,15 @@ export default function DuesCard({ members }) {
       </div>
 
       <dl className="figures">
-        <div><dt>Tahsil edilen</dt><dd>{money(summary.collected)}</dd></div>
-        <div><dt>Beklenen toplam</dt><dd>{money(summary.expected)}</dd></div>
-        <div><dt>Ödeyen üye</dt><dd>{summary.paidCount} / {summary.total}</dd></div>
+        <div><dt>Tahsil edilen</dt><dd>{money(report.monthCollected)}</dd></div>
+        <div><dt>Bekleyen</dt><dd>{money(report.monthPending)}</dd></div>
+        <div><dt>Bu hafta tahsil</dt><dd>{money(report.weekCollected)}</dd></div>
       </dl>
 
-      {waiting > 0 && (
-        <a className="alert-note" href="#finance">
+      {report.monthPendingCount > 0 && (
+        <a className="alert-note" href={href('finance')}>
           <Icon name="alert" size={18} />
-          {waiting} üyenin bu ayki ödemesi bekleniyor.
+          {report.monthPendingCount} aidatın ödemesi bekleniyor.
         </a>
       )}
     </div>
